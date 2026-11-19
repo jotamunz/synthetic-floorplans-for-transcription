@@ -5,7 +5,7 @@ and the sides of the plan it is clearly on.
 
 The nodes are labelled `E0`, `E1`, … in the record's order. A conversation asks about `QUESTIONS` of them,
 picked at random from the plan's seed, in the order they are picked; the record is named once, by
-`<record>` in the first question. The questions and the words of the answers are in
+`<image>` in the first question. The questions and the words of the answers are in
 `captioning_config/entity_vocabulary.json`, which the relationship captioning set shares. Which way a
 node runs and where it lies is worked out in `plan_facts.py`.
 

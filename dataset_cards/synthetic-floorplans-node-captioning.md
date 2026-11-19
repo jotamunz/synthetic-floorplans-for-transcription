@@ -28,8 +28,8 @@ configs:
 
 Generated floor plans with multi-turn conversations about single nodes of their records: what a labelled
 wall segment, door or window is and where it lies. The set is meant for aligning the node embeddings of a
-record decoder with a language model, and uses LLaVA's conversation format with a `<record>` token in
-place of `<image>`.
+record decoder with a language model, and uses LLaVA's conversation format, its `<image>` token standing
+for the record.
 
 The plans are fresh ones from the generator of
 [synthetic-floorplans-for-transcription](https://huggingface.co/datasets/benikm91/synthetic-floorplans-for-transcription).
@@ -73,7 +73,7 @@ plans[3]["conversations"]  # ten questions and their answers
  "image": "<512 × 512 PNG>",
  "record": {"nodes": ["…"], "relationships": ["…"]},
  "conversations": [
-   {"from": "human", "value": "Describe E16.\n<record>"},
+   {"from": "human", "value": "Describe E16.\n<image>"},
    {"from": "gpt", "value": "a vertical external wall segment at the left of the apartment layout"},
    {"from": "human", "value": "What does E41 represent?"},
    {"from": "gpt", "value": "a horizontal window opening at the bottom left of the floorplan"},
@@ -83,8 +83,8 @@ plans[3]["conversations"]  # ten questions and their answers
 
 `E{i}` is node `i` of the row's `record`. The labels are not stored, because the record's order defines
 them: a decoder that writes nodes and their embeddings in that order can match `E{i}` directly to its
-text and its embedding. `<record>` is a placeholder for the training code to fill: **the rows hold the
-record itself but no embeddings**.
+text and its embedding. `<image>` is a placeholder for the training code to fill, the same token in every set
+whatever stands in its place: **the rows hold the record itself but no embeddings**.
 
 ## The record
 
@@ -113,9 +113,8 @@ a single room, is asked about all of them. No node is asked about twice in a con
 all word choices come from a random generator seeded by the plan, so a plan always gets the same
 conversation.
 
-The questions are "What is E14?", "Describe E14." and "What does E14 represent?". `<record>` appears
-once, in the first question, before or after the text, and later questions leave it out, as LLaVA does
-with `<image>`.
+The questions are "What is E14?", "Describe E14." and "What does E14 represent?". `<image>` appears
+once, in the first question, before or after the text, and later questions leave it out, as LLaVA does.
 
 ## Answers
 

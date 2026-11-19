@@ -28,8 +28,8 @@ configs:
 
 Generated floor plans with multi-turn conversations about single relationships of their records: which
 two nodes a labelled relationship links, and how. The set is meant for aligning the relationship
-embeddings of a record decoder with a language model, and uses LLaVA's conversation format with a
-`<record>` token in place of `<image>`.
+embeddings of a record decoder with a language model, and uses LLaVA's conversation format, its
+`<image>` token standing for the record.
 
 The plans are fresh ones from the generator of
 [synthetic-floorplans-for-transcription](https://huggingface.co/datasets/benikm91/synthetic-floorplans-for-transcription).
@@ -73,7 +73,7 @@ plans[3]["conversations"]  # ten questions and their answers
  "image": "<512 × 512 PNG>",
  "record": {"nodes": ["…"], "relationships": ["…"]},
  "conversations": [
-   {"from": "human", "value": "What is R16?\n<record>"},
+   {"from": "human", "value": "What is R16?\n<image>"},
    {"from": "gpt", "value": "E5 and E27 are connected"},
    {"from": "human", "value": "What does R60 represent?"},
    {"from": "gpt", "value": "E11 holds E41"},
@@ -83,8 +83,9 @@ plans[3]["conversations"]  # ten questions and their answers
 
 `R{j}` is relationship `j` of the row's `record`, and `E{i}` in an answer is node `i`. The labels are not
 stored, because the record's order defines them: a decoder that writes relationships and their
-embeddings in that order can match `R{j}` directly to its text and its embedding. `<record>` is a
-placeholder for the training code to fill: **the rows hold the record itself but no embeddings**.
+embeddings in that order can match `R{j}` directly to its text and its embedding. `<image>` is a
+placeholder for the training code to fill, the same token in every set whatever stands in its place:
+**the rows hold the record itself but no embeddings**.
 
 ## The record
 
@@ -114,9 +115,8 @@ average, and on the validation split 78% of the questions are about `joined` rel
 `in`. No relationship is asked about twice in a conversation. The picks and all word choices come from a
 random generator seeded by the plan, so a plan always gets the same conversation.
 
-The questions are "What is R14?", "Describe R14." and "What does R14 represent?". `<record>` appears
-once, in the first question, before or after the text, and later questions leave it out, as LLaVA does
-with `<image>`.
+The questions are "What is R14?", "Describe R14." and "What does R14 represent?". `<image>` appears
+once, in the first question, before or after the text, and later questions leave it out, as LLaVA does.
 
 ## Answers
 

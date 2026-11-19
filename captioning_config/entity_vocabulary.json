@@ -1,11 +1,11 @@
 {
   "prompts": [
-    "<record>\nWhat is {label}?",
-    "What is {label}?\n<record>",
-    "<record>\nDescribe {label}.",
-    "Describe {label}.\n<record>",
-    "<record>\nWhat does {label} represent?",
-    "What does {label} represent?\n<record>"
+    "<image>\nWhat is {label}?",
+    "What is {label}?\n<image>",
+    "<image>\nDescribe {label}.",
+    "Describe {label}.\n<image>",
+    "<image>\nWhat does {label} represent?",
+    "What does {label} represent?\n<image>"
   ],
   "answer": "a {direction} {kind} at the {position} of the {plan}",
   "unplaced_answer": "a {direction} {kind} in the {plan}",

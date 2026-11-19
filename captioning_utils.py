@@ -24,8 +24,9 @@ from PIL import Image
 RECORD_FEATURE = {"nodes": List({"class": Value("string"), "points": List(List(Value("float64")))}),
                   "relationships": List({"type": Value("string"), "nodes": List(Value("int64"))})}
 
-#: What names the record in a question about one of its entities.
-RECORD_TOKEN = "<record>"
+#: What stands for what a set's model is shown, in its first question only: the same token in every set,
+#: for the training code to replace by the image's features, the record's embeddings or whatever goes there.
+IMAGE_TOKEN = "<image>"
 
 #: Rows per row group, as `datasets` writes image datasets.
 ROW_GROUP = 100
@@ -55,13 +56,13 @@ def stored_record(record: dict) -> dict:
 def entity_conversation(rng: random.Random, prompts: list, labels: list, questions: int,
                         answer: Callable[[int], str]) -> list:
     """Questions about `questions` of the `labels`, picked at random in the order they are picked, each
-    answered by `answer` of its position. Only the first question names the record, as LLaVA names its
+    answered by `answer` of its position. Only the first question holds `IMAGE_TOKEN`, as LLaVA names its
     image once."""
     turns = []
     for at in rng.sample(range(len(labels)), min(questions, len(labels))):
         asked = rng.choice(prompts).format(label=labels[at])
         if turns:
-            asked = asked.replace(RECORD_TOKEN, "").strip()
+            asked = asked.replace(IMAGE_TOKEN, "").strip()
         turns += [{"from": "human", "value": asked}, {"from": "gpt", "value": answer(at)}]
     return turns
 

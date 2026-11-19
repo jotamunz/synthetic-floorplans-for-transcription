@@ -5,7 +5,7 @@ links.
 
 The relationships are labelled `R0`, `R1`, … and the nodes they link `E0`, `E1`, …, each in the record's
 order. A conversation asks about `QUESTIONS` relationships, picked at random from the plan's seed, in the
-order they are picked; the record is named once, by `<record>` in the first question. The questions and
+order they are picked; the record is named once, by `<image>` in the first question. The questions and
 the words of the answers are in `captioning_config/entity_vocabulary.json`, which the node captioning set
 shares.
 

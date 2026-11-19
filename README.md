@@ -85,7 +85,7 @@ Its questions and words are in `captioning_config/vocabulary.json`.
 ### Node captioning
 
 The same plans, each with its whole record and a conversation of questions about ten of its nodes,
-picked at random by seed. The record's order names them `E0`, `E1`, …, and `<record>` stands in the first
+picked at random by seed. The record's order names them `E0`, `E1`, …, and `<image>` stands in the first
 question only. A node is answered by which way it runs, its class and the sides of the plan it is
 clearly on. See [its card](dataset_cards/synthetic-floorplans-node-captioning.md).
 
