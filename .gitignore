@@ -7,5 +7,6 @@ source/
 /captioning*/
 /node-captioning*/
 /relationship-captioning*/
+/qa*/
 !/captioning_config*/
 *.log

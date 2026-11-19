@@ -1,0 +1,17 @@
+{
+  "plans": ["floor plan", "floorplan", "plan", "layout", "apartment layout"],
+  "count_in_plan": {
+    "classes": ["outside wall", "inside wall", "outside wall segment", "inside wall segment", "door", "window"],
+    "questions": [
+      "How many {plural} are there in the {plan}?",
+      "How many {plural} does the {plan} have?",
+      "What is the number of {plural} in the {plan}?",
+      "Count the {plural} in the {plan}."
+    ],
+    "answers": {
+      "none": "There are no {plural} in the {plan}.",
+      "one": "There is 1 {singular} in the {plan}.",
+      "many": "There are {count} {plural} in the {plan}."
+    }
+  }
+}
