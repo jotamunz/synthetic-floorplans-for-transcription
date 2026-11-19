@@ -63,10 +63,10 @@ uv run compare_resplan.py --resplan ./source/ResPlan.pkl
 
 The same plans in the conversation format of LLaVA-Pretrain: per plan its image, one of LLaVA-Pretrain's
 own questions, and a caption of how many walls, doors, windows and rooms it has, which way it is shaped
-and where its entrance is. See [its card](dataset_cards/synthetic-floorplans-captioning.md).
+and which way its entrance faces. See [its card](dataset_cards/synthetic-floorplans-captioning.md).
 
 > a tall layout comprising a few doors, multiple exterior walls, a handful of internal walls, the front
-> door at the right side and some outer windows.
+> door facing the right and some outer windows.
 
 Built from a built transcription dataset:
 

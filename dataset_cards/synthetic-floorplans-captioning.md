@@ -27,7 +27,7 @@ configs:
 # Synthetic Floor Plans Captioning
 
 Generated floor plan drawings, each with a caption saying what the plan holds: how many walls, doors,
-windows and rooms, which way it is shaped, and where its entrance is. The set is meant for aligning a
+windows and rooms, which way it is shaped, and which way its entrance faces. The set is meant for aligning a
 vision encoder with a language model, and follows the conversation format of
 [LLaVA-Pretrain](https://huggingface.co/datasets/liuhaotian/LLaVA-Pretrain).
 
@@ -65,7 +65,7 @@ plans[3]["conversations"]  # one question and its caption
  "record": {"nodes": ["…"], "relationships": ["…"]},
  "conversations": [
    {"from": "human", "value": "<image>\nGive a brief description of the image."},
-   {"from": "gpt", "value": "a tall layout comprising a few doors, multiple exterior walls, a handful of internal walls, the front door at the right side and some outer windows."}]}
+   {"from": "gpt", "value": "a tall layout comprising a few doors, multiple exterior walls, a handful of internal walls, the front door facing the right and some outer windows."}]}
 ```
 
 LLaVA-Pretrain ships its images in a zip and names each in its `image` field. Here the image is in the
@@ -129,7 +129,11 @@ side is at most 1.1 times the shorter, the plan is square (19% of plans). If it 
 the shorter, the plan is wide (18%) or tall (10%). The remaining 53% name no orientation.
 
 **The entrance** is named but not counted, since every plan has exactly one. Its side is the way it
-faces: "the front door at the right side".
+opens, where the outside is: "the front door facing the right", "an entrance opening to the top". The
+wording only ever says which way it faces, never where it lies, so an entrance in a facade set back
+into the plan can face the bottom while lying in the plan's top half. The
+[node captioning set](https://huggingface.co/datasets/jotamunz/synthetic-floorplans-node-captioning)
+says where a node lies, "at the top of the floor plan", and never which way it faces.
 
 **Placement:** 30% of the time, windows and door counts also say which walls they stand in: "several
 windows in the exterior walls".
@@ -155,7 +159,7 @@ so a model trained on that dataset has not seen these plans.
   varied, and the drawings carry no text, dimensions or furniture.
 - The drawing does not show what a room is used for, so captions never name room types.
 - Count words are coarse, and neighbouring counts on either side of a range get different words.
-- Captions describe the plan as a whole. They give no positions apart from the entrance's side.
+- Captions describe the plan as a whole. They give no positions, only the way the entrance faces.
 
 ## Regenerating
 

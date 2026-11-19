@@ -52,14 +52,13 @@
   "entrance": {
     "class": "outside door",
     "articles": ["a", "the"],
-    "prepositions": ["on", "along", "at"],
+    "verbs": ["facing", "opening to", "opening towards"],
     "sides": [
       ["top"],
       ["bottom"],
       ["left"],
       ["right"]
-    ],
-    "nouns": ["side", "facade", "wall"]
+    ]
   },
   "rooms": {
     "class": "door",

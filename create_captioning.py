@@ -124,12 +124,12 @@ def entrance(record: dict) -> int | None:
 
 
 def entrance_phrase(rng: random.Random, side: int) -> str:
-    """'an entrance on the left wall', 'the entry door along the top side' …: a plan has one entrance, so
-    it is named and placed, not counted."""
+    """'an entrance facing the left', 'the entry door opening to the top' …: a plan has one entrance, so
+    it is named and placed, not counted. It is placed by the way it opens, never by where it lies, which
+    the node captioning set says as 'at the top of the plan'."""
     words = VOCABULARY["entrance"]
     noun = rng.choice(VOCABULARY["classes"][words["class"]]["singular"])
-    return (f"{rng.choice(words['articles'])} {noun} {rng.choice(words['prepositions'])} the {rng.choice(words['sides'][side])} "
-            f"{rng.choice(words['nouns'])}")
+    return f"{rng.choice(words['articles'])} {noun} {rng.choice(words['verbs'])} the {rng.choice(words['sides'][side])}"
 
 
 def amount(rng: random.Random, kind: str, count: int, name: dict) -> str:
@@ -155,8 +155,8 @@ def rooms(rng: random.Random, doors: int) -> str:
 
 
 def caption(record: dict) -> str:
-    """'the wide plan of a floor showing several windows, many outside walls, the entrance on the left
-    side, a lot of inside walls and a few doors.'
+    """'the wide plan of a floor showing several windows, many outside walls, the entrance facing the
+    left, a lot of inside walls and a few doors.'
 
     The doors are named either as doors or as the rooms they lead into, and always as 'a single room' when
     there are none; a plan of a single room leaves out its wall counts. The entrance is placed, not
