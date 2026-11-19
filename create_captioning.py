@@ -17,7 +17,7 @@ import re
 
 from datasets import Features, Image as ImageFeature, List, Value
 
-from captioning_utils import RECORD_FEATURE, config, parse_args, write_split
+from captioning_utils import RECORD_FEATURE, config, conversation_only, parse_args, write_split
 from plan_facts import Facts
 
 #: The questions and the words a caption is made of: what it calls the image (with a place for its
@@ -142,7 +142,8 @@ def conversation(record: dict) -> list:
 
 
 def main() -> None:
-    write_split(parse_args("The LLaVA image captioning set of a split.", "captioning"), SCHEMA, conversation)
+    write_split(parse_args("The LLaVA image captioning set of a split.", "captioning"), SCHEMA,
+                conversation_only(conversation))
 
 
 if __name__ == "__main__":

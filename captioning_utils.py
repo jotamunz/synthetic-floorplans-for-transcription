@@ -80,15 +80,21 @@ def parts(dataset_dir: Path, split: str) -> list:
     return [path.name[: -len("_labels.jsonl")] for path in found]
 
 
-def row(record: dict, image: bytes, conversation: Callable[[dict], list]) -> dict:
-    """A plan's row, the same in every captioning set: its id, its image, its record and its conversation."""
+def conversation_only(conversation: Callable[[dict], list]) -> Callable[[dict], dict]:
+    """The columns of a set whose rows hold nothing of their own but a conversation."""
+    return lambda record: {"conversations": conversation(record)}
+
+
+def row(record: dict, image: bytes, columns: Callable[[dict], dict]) -> dict:
+    """A plan's row: what every set holds, its id, its image and its record, and then the set's own
+    columns, its conversation and whatever goes with it."""
     name = f"{record['seed']:07d}"
     return {"id": name, "image": {"bytes": image, "path": f"{name}.png"}, "record": stored_record(record),
-            "conversations": conversation(record)}
+            **columns(record)}
 
 
-def write_split(args: argparse.Namespace, schema: pa.Schema, conversation: Callable[[dict], list]) -> None:
-    """The split's rows, each a record with its image as a PNG and its conversation, into a shard per part."""
+def write_split(args: argparse.Namespace, schema: pa.Schema, columns: Callable[[dict], dict]) -> None:
+    """The split's rows, each a record with its image as a PNG and the set's own columns, into a shard per part."""
     names = parts(args.dataset_dir, args.split)
     data_dir = args.output_dir / "data"
     data_dir.mkdir(parents=True, exist_ok=True)
@@ -110,7 +116,7 @@ def write_split(args: argparse.Namespace, schema: pa.Schema, conversation: Calla
                 for start in range(0, len(records), BLOCK):
                     block = records[start:start + BLOCK]
                     encoded = pool.map(png, [np.asarray(images[at]) for at in range(start, start + len(block))], chunksize=32)
-                    rows = [row(record, image, conversation) for record, image in zip(block, encoded)]
+                    rows = [row(record, image, columns) for record, image in zip(block, encoded)]
                     writer.write_table(pa.Table.from_pylist(rows, schema=schema), row_group_size=ROW_GROUP)
             partial.replace(shard)
             print(f"{part}: {len(records)} plans into {shard.name}", flush=True)

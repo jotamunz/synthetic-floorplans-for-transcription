@@ -19,7 +19,7 @@ import random
 
 from datasets import Features, Image as ImageFeature, List, Value
 
-from captioning_utils import RECORD_FEATURE, config, entity_conversation, parse_args, write_split
+from captioning_utils import RECORD_FEATURE, config, conversation_only, entity_conversation, parse_args, write_split
 
 #: The questions, each with a place for the label it asks about and with the record before or after it,
 #: and per type of relationship the forms of its answer, each its templates and the verbs that fit them.
@@ -56,7 +56,7 @@ def conversation(record: dict) -> list:
 
 def main() -> None:
     write_split(parse_args("The LLaVA relationship captioning set of a split.", "relationship-captioning"), SCHEMA,
-                conversation)
+                conversation_only(conversation))
 
 
 if __name__ == "__main__":

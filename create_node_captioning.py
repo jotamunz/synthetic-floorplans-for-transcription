@@ -19,7 +19,7 @@ import random
 
 from datasets import Features, Image as ImageFeature, List, Value
 
-from captioning_utils import RECORD_FEATURE, config, entity_conversation, parse_args, write_split
+from captioning_utils import RECORD_FEATURE, config, conversation_only, entity_conversation, parse_args, write_split
 from plan_facts import Entity, Facts
 
 #: The questions, each with a place for the label it asks about and with the record before or after it,
@@ -65,7 +65,8 @@ def conversation(record: dict) -> list:
 
 
 def main() -> None:
-    write_split(parse_args("The LLaVA node captioning set of a split.", "node-captioning"), SCHEMA, conversation)
+    write_split(parse_args("The LLaVA node captioning set of a split.", "node-captioning"), SCHEMA,
+                conversation_only(conversation))
 
 
 if __name__ == "__main__":
