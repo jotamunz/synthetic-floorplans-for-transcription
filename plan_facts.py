@@ -1,0 +1,162 @@
+"""The facts a plan's record implies, beyond what it lists: which way each node runs and where it lies, how
+many walls the drawing shows and how many pieces the record holds, how the plan is shaped and which way its entrance faces. Every set that
+describes a plan, its captions and its questions, says these facts in words, and takes them from here so
+that all of them mean the same by them.
+
+The facts are numbers, each the index of its words in the vocabularies:
+
+- a node's direction: 0 horizontal, 1 vertical;
+- where a node lies: row 0 not clear, 1 top, 2 bottom; column 0 not clear, 1 left, 2 right;
+- the plan's shape: 0 not evident, 1 square, 2 wide, 3 tall;
+- the way the entrance faces: 0 top, 1 bottom, 2 left, 3 right.
+
+Where a node lies and which way it faces are two facts: an entrance in a facade set back into the plan
+can lie in its top half and face the bottom. The image's y runs downwards, so the top is where y is
+smaller.
+
+A wall is a straight wall as the drawing shows it; a wall segment is a piece of one as the record holds
+it, ended wherever another wall meets it. The record's classes name its pieces, so a node of class
+'outside wall' is an outside wall segment, but `counts` tells the two apart.
+
+    facts = Facts(record)
+    facts.counts["outside wall"]            # 16 walls, as the drawing shows them
+    facts.counts["outside wall segment"]    # 23 pieces, as the record holds them
+    facts.entities[12].row      # 1, the top
+    facts.entrance              # 1, facing the bottom
+    facts.shape                 # 2, wide
+"""
+
+from collections import Counter
+from dataclasses import dataclass
+from functools import cached_property
+
+import numpy as np
+import shapely
+from shapely.geometry import LineString
+
+#: How far the central band reaches from the plan's middle along each axis, as a share of the plan's size
+#: along it. A node lies on a side only if all of it is past the band, so one crossing the middle does not.
+CLEAR = 0.1
+
+#: How many times longer one side of the outline may be than the other for it to be evidently square,
+#: and must be at least for it to be evidently wide or tall; in between, its shape is not evident.
+SQUARE = 1.1
+ELONGATED = 1.5
+
+#: The class of the plan's entrance, and the classes of its walls.
+ENTRANCE = "outside door"
+WALLS = ("outside wall", "inside wall")
+
+
+@dataclass(frozen=True)
+class Entity:
+    """A node of the record, with the way it runs and where it lies. Its kind is its class as the record
+    names it, so a wall's is that of the segment it is."""
+    kind: str
+    direction: int
+    row: int
+    column: int
+
+
+def side(start: float, end: float, low: float, high: float) -> int:
+    """Which side of the plan a stretch from `start` to `end` is clearly on, along one axis running from
+    `low` to `high`: 1 before the central band, 2 after it, 0 when any of it is in the band."""
+    band = CLEAR * (high - low)
+    centre = (low + high) / 2
+    if max(start, end) < centre - band:
+        return 1
+    if min(start, end) > centre + band:
+        return 2
+    return 0
+
+
+def count_walls(record: dict, kind: str) -> int:
+    """How many walls of a class a plan shows. The record ends a wall wherever another meets it, so that
+    walls are joined where they share an end; a wall joins the segments of a class that carry on along
+    the same line from where one ends, as the drawing shows them, one wall."""
+    pieces = sorted((y0 == y1, y0 if y0 == y1 else x0, min(x0, x1) if y0 == y1 else min(y0, y1),
+                     max(x0, x1) if y0 == y1 else max(y0, y1))
+                    for node in record["nodes"] if node["class"] == kind for (x0, y0), (x1, y1) in [node["points"]])
+    walls = 0
+    for at, (horizontal, line, start, _) in enumerate(pieces):
+        # A segment starts a wall unless the one before it on the same line ends where it starts.
+        before = pieces[at - 1] if at else None
+        walls += not (before and before[0] == horizontal and before[1] == line and before[3] == start)
+    return walls
+
+
+class Facts:
+    """The facts of one record, each worked out the first time it is asked for."""
+
+    def __init__(self, record: dict):
+        self.record = record
+
+    @cached_property
+    def outline(self) -> np.ndarray:
+        """The ends of the plan's outside walls."""
+        return np.array([point for node in self.record["nodes"] if node["class"] == "outside wall"
+                         for point in node["points"]])
+
+    @cached_property
+    def bounds(self) -> tuple:
+        """The lowest and highest x and y of the plan's outside walls."""
+        return self.outline.min(axis=0), self.outline.max(axis=0)
+
+    @cached_property
+    def entities(self) -> list:
+        """Every node, in the record's order. A node that is tilted, as a predicted one can be, runs the
+        way it spans further."""
+        low, high = self.bounds
+        entities = []
+        for node in self.record["nodes"]:
+            (x0, y0), (x1, y1) = node["points"]
+            entities.append(Entity(node["class"], int(abs(y1 - y0) > abs(x1 - x0)), side(y0, y1, low[1], high[1]),
+                                   side(x0, x1, low[0], high[0])))
+        return entities
+
+    @cached_property
+    def counts(self) -> Counter:
+        """How many of each kind the plan has: of every class as many as the record holds, except walls,
+        which are counted both ways, 'outside wall' as the drawing shows them and 'outside wall segment'
+        as the record holds them, and the same for inside walls."""
+        counts = Counter(node["class"] for node in self.record["nodes"])
+        for kind in WALLS:
+            counts[f"{kind} segment"] = counts[kind]
+            counts[kind] = count_walls(self.record, kind)
+        return counts
+
+    @cached_property
+    def shape(self) -> int:
+        """How the plan's outline lies, measured on the box around its outside walls."""
+        width, height = np.ptp(self.outline, axis=0)
+        if max(width, height) <= SQUARE * min(width, height):
+            return 1
+        if width >= ELONGATED * height:
+            return 2
+        if height >= ELONGATED * width:
+            return 3
+        return 0
+
+    @cached_property
+    def footprint(self):
+        """The area inside the plan: its outside walls joined into polygons."""
+        walls = [LineString(node["points"]) for node in self.record["nodes"] if node["class"] == "outside wall"]
+        return shapely.union_all(shapely.get_parts(shapely.polygonize(walls)))
+
+    @cached_property
+    def entrance(self) -> int | None:
+        """Which way the plan's entrance faces; None unless the plan has exactly one.
+
+        A horizontal entrance faces the top or the bottom, a vertical one the left or the right; which of
+        the two, by where the outside is: the footprint lies on the other side of it. So an entrance in a
+        facade set back into the plan faces the way it opens.
+        """
+        doors = [node["points"] for node in self.record["nodes"] if node["class"] == ENTRANCE]
+        if len(doors) != 1:
+            return None
+        (x0, y0), (x1, y1) = doors[0]
+        middle_x, middle_y = (x0 + x1) / 2, (y0 + y1) / 2
+        # A pixel past the entrance towards the top, or the left: inside the footprint, it faces the other way.
+        if y0 == y1:
+            return 1 if shapely.contains_xy(self.footprint, middle_x, middle_y - 1) else 0
+        return 3 if shapely.contains_xy(self.footprint, middle_x - 1, middle_y) else 2

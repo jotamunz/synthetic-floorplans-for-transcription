@@ -3,7 +3,8 @@
 plan its id, its image (an `Image` feature, the PNG inside the row) and one conversation asking for a
 summary of the image, answered by how many of each class its record holds, in words ('a single', 'a
 few', 'many' …), in a shuffled order. The question is one of LLaVA-Pretrain's own, taken in turn by
-seed; the caption's choices are drawn from the seed too.
+seed; the caption's choices are drawn from the seed too. What a caption says of the plan, how many walls
+it shows, its shape and which way its entrance faces, is worked out in `plan_facts.py`.
 
 The splits are read and written as `captioning_utils.py` does for every captioning set.
 
@@ -13,17 +14,14 @@ The splits are read and written as `captioning_utils.py` does for every captioni
 
 import random
 import re
-from collections import Counter
 
-import numpy as np
-import shapely
 from datasets import Features, Image as ImageFeature, List, Value
-from shapely.geometry import LineString
 
 from captioning_utils import RECORD_FEATURE, config, parse_args, write_split
+from plan_facts import Facts
 
 #: The questions and the words a caption is made of: what it calls the image (with a place for its
-#: orientation), the words for how the plan lies (a list per orientation, see `orientation`), the verb
+#: orientation), the words for how the plan lies (a list per shape, see `plan_facts.py`), the verb
 #: leading into what the image holds, the words for how many of a class there are (a list per tier, see
 #: `tier`), and each class's name.
 VOCABULARY = config("vocabulary.json")
@@ -40,19 +38,12 @@ LIMITS = {"outside wall": (6, 10), "inside wall": (6, 10), "door": (3, 7), "outs
 ROOMS_SHARE = 0.5
 #: How often windows and doors are said to stand in the walls they do.
 PLACEMENT_SHARE = 0.3
-#: The classes a caption counts by the walls the drawing shows, its straight runs, not the record's pieces.
-RUNS = ("outside wall", "inside wall")
 
 # Tiers 0 and 1, then one more than there are limits: the vocabulary needs words for each.
 for _kind, _limits in LIMITS.items():
     if len(VOCABULARY["quantities"]) != len(_limits) + 3:
         raise ValueError(f"{_kind}: {len(_limits)} limits make {len(_limits) + 3} tiers, "
                          f"but the vocabulary has words for {len(VOCABULARY['quantities'])}")
-
-#: How many times longer one side of the outline may be than the other for it to be evidently square,
-#: and must be at least for it to be evidently wide or tall; in between, a caption names no orientation.
-SQUARE = 1.1
-ELONGATED = 1.5
 
 FEATURES = Features({"id": Value("string"), "image": ImageFeature(), "record": RECORD_FEATURE,
                      "conversations": List({"from": Value("string"), "value": Value("string")})})
@@ -70,57 +61,6 @@ def tier(kind: str, count: int) -> int:
     if count <= 1:
         return count
     return 2 + sum(count > limit for limit in LIMITS[kind])
-
-
-def straight_runs(record: dict, kind: str) -> int:
-    """How many walls of a class a plan shows: its straight runs. The record ends a wall wherever another
-    meets it, so that walls are joined where they share an end; a run joins the pieces of a class that
-    carry on along the same line from where one ends, as the drawing shows them, one wall."""
-    pieces = sorted((y0 == y1, y0 if y0 == y1 else x0, min(x0, x1) if y0 == y1 else min(y0, y1),
-                     max(x0, x1) if y0 == y1 else max(y0, y1))
-                    for node in record["nodes"] if node["class"] == kind for (x0, y0), (x1, y1) in [node["points"]])
-    runs = 0
-    for at, (horizontal, line, start, _) in enumerate(pieces):
-        # A piece starts a run unless the one before it on the same line ends where it starts.
-        before = pieces[at - 1] if at else None
-        runs += not (before and before[0] == horizontal and before[1] == line and before[3] == start)
-    return runs
-
-
-def orientation(record: dict) -> int:
-    """How the plan's outline lies, the index of its words in the vocabulary's orientations: 0 when it is
-    not evident, 1 square, 2 wide, 3 tall. Measured on the box around the outside walls."""
-    points = np.array([point for node in record["nodes"] if node["class"] == "outside wall" for point in node["points"]])
-    width, height = np.ptp(points, axis=0)
-    if max(width, height) <= SQUARE * min(width, height):
-        return 1
-    if width >= ELONGATED * height:
-        return 2
-    if height >= ELONGATED * width:
-        return 3
-    return 0
-
-
-def entrance(record: dict) -> int | None:
-    """Which side of the plan its entrance is on, the index of its words in the vocabulary's entrance
-    sides: 0 top, 1 bottom, 2 left, 3 right; None unless the plan has exactly one entrance.
-
-    A horizontal entrance faces the top or the bottom, a vertical one the left or the right; which of
-    the two, by where the outside is: the footprint, the outside walls joined into polygons, lies on
-    the other side of it. So an entrance in a facade set back into the plan faces the way it opens.
-    """
-    doors = [node["points"] for node in record["nodes"] if node["class"] == VOCABULARY["entrance"]["class"]]
-    if len(doors) != 1:
-        return None
-    (x0, y0), (x1, y1) = doors[0]
-    walls = [LineString(node["points"]) for node in record["nodes"] if node["class"] == "outside wall"]
-    footprint = shapely.union_all(shapely.get_parts(shapely.polygonize(walls)))
-    middle_x, middle_y = (x0 + x1) / 2, (y0 + y1) / 2
-    # A pixel past the entrance towards the top, or the left: inside the footprint, it faces the other way.
-    # The image's y runs downwards, so the top is where y is smaller.
-    if y0 == y1:
-        return 1 if shapely.contains_xy(footprint, middle_x, middle_y - 1) else 0
-    return 3 if shapely.contains_xy(footprint, middle_x - 1, middle_y) else 2
 
 
 def entrance_phrase(rng: random.Random, side: int) -> str:
@@ -165,13 +105,13 @@ def caption(record: dict) -> str:
     so that a plan always gets the same caption.
     """
     rng = random.Random(record["seed"])
-    counts = Counter(node["class"] for node in record["nodes"])
-    for kind in RUNS:
-        counts[kind] = straight_runs(record, kind)
+    facts = Facts(record)
+    # Walls as the drawing shows them, not the record's segments.
+    counts = facts.counts
     doors = VOCABULARY["rooms"]["class"]
     single = counts[doors] == 0
     kinds = [kind for kind in VOCABULARY["classes"] if not (single and kind in VOCABULARY["rooms"]["single_leaves_out"])]
-    side = entrance(record)
+    side = facts.entrance
     items = []
     for kind in kinds:
         if kind == doors and (single or rng.random() < ROOMS_SHARE):
@@ -185,7 +125,7 @@ def caption(record: dict) -> str:
             items.append(phrase)
     rng.shuffle(items)
     subject = rng.choice(VOCABULARY["subjects"]).format(
-        orientation=rng.choice(VOCABULARY["orientations"][orientation(record)]))
+        orientation=rng.choice(VOCABULARY["orientations"][facts.shape]))
     # An orientation left out leaves two spaces where it would have been.
     subject = " ".join(subject.split())
     return articles(f"{subject} {rng.choice(VOCABULARY['verbs'])} {', '.join(items[:-1])} and {items[-1]}.")
