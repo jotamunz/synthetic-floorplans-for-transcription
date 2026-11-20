@@ -201,7 +201,7 @@ def more_of(facts: Facts, first: str, second: str) -> str:
 
 
 def phrase_compare(rng: random.Random, target: dict, more: str, family: str = "compare_class_counts",
-                   place: Callable[[], dict] = None) -> tuple:
+                   place: Callable[[], dict] | None = None) -> tuple:
     """'Are there more windows or doors in the plan?' 'There are more windows than doors in the plan.' The
     two kinds are asked about in either order. `place` names where they are compared, drawn after the
     kinds' names: the plan, unless a family names a part of it."""
