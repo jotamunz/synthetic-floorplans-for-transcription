@@ -1,5 +1,15 @@
 {
   "plans": ["floor plan", "floorplan", "plan", "layout", "apartment layout"],
+  "rows": ["", "top", "bottom"],
+  "columns": ["", "left", "right"],
+  "regions": {
+    "halves": ["the {side} half of the {plan}", "the {side} part of the {plan}"],
+    "quarters": ["the {row} {column} quarter of the {plan}", "the {row} {column} part of the {plan}"]
+  },
+  "facades": {
+    "sides": ["top", "bottom", "left", "right"],
+    "names": ["the {side} facade of the {plan}", "the facade of the {plan} facing the {side}"]
+  },
   "count_in_plan": {
     "classes": ["outside wall", "inside wall", "outside wall segment", "inside wall segment", "door", "window"],
     "questions": [
@@ -12,6 +22,30 @@
       "none": "There are no {plural} in the {plan}.",
       "one": "There is 1 {singular} in the {plan}.",
       "many": "There are {count} {plural} in the {plan}."
+    }
+  },
+  "exists_in_region": {
+    "classes": ["door", "window", "outside door"],
+    "questions": [
+      "Is there {a_singular} in {region}?",
+      "Are there any {plural} in {region}?",
+      "Does {region} have {a_singular}?"
+    ],
+    "answers": {
+      "yes": "Yes, there is {a_singular} in {region}.",
+      "no": "No, there is no {singular} in {region}."
+    }
+  },
+  "exists_on_facade": {
+    "classes": ["window", "outside door"],
+    "questions": [
+      "Is there {a_singular} on {facade}?",
+      "Are there any {plural} on {facade}?",
+      "Does {facade} have {a_singular}?"
+    ],
+    "answers": {
+      "yes": "Yes, there is {a_singular} on {facade}.",
+      "no": "No, there is no {singular} on {facade}."
     }
   }
 }

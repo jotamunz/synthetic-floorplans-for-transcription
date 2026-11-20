@@ -1,6 +1,6 @@
-"""The facts a plan's record implies, beyond what it lists: which way each node runs and where it lies, how
-many walls the drawing shows and how many pieces the record holds, how the plan is shaped and which way its entrance faces. Every set that
-describes a plan, its captions and its questions, says these facts in words, and takes them from here so
+"""The facts a plan's record implies, beyond what it lists: which way each node runs, where it lies and the
+facade it is on, how many walls the drawing shows and how many pieces the record holds, how the plan is
+shaped and which way its entrance faces. Every set that describes a plan, its captions and its questions, says these facts in words, and takes them from here so
 that all of them mean the same by them.
 
 The facts are numbers, each the index of its words in the vocabularies:
@@ -8,7 +8,7 @@ The facts are numbers, each the index of its words in the vocabularies:
 - a node's direction: 0 horizontal, 1 vertical;
 - where a node lies: row 0 not clear, 1 top, 2 bottom; column 0 not clear, 1 left, 2 right;
 - the plan's shape: 0 not evident, 1 square, 2 wide, 3 tall;
-- the way the entrance faces: 0 top, 1 bottom, 2 left, 3 right.
+- the way the entrance faces, and the facade a node is on: 0 top, 1 bottom, 2 left, 3 right.
 
 Where a node lies and which way it faces are two facts: an entrance in a facade set back into the plan
 can lie in its top half and face the bottom. The image's y runs downwards, so the top is where y is
@@ -23,6 +23,7 @@ it, ended wherever another wall meets it. The record's classes name its pieces, 
     facts.counts["outside wall segment"]    # 23 pieces, as the record holds them
     facts.entities[12].row      # 1, the top
     facts.entrance              # 1, facing the bottom
+    facts.facades[12]           # 2, on the left facade; None for a node in no facade
     facts.shape                 # 2, wide
 """
 
@@ -46,6 +47,8 @@ ELONGATED = 1.5
 #: The class of the plan's entrance, and the classes of its walls.
 ENTRANCE = "outside door"
 WALLS = ("outside wall", "inside wall")
+#: The classes of the nodes in the plan's facades: its outside walls and the openings in them.
+FACADE = ("outside wall", "outside door", "window")
 
 
 @dataclass(frozen=True)
@@ -143,20 +146,30 @@ class Facts:
         walls = [LineString(node["points"]) for node in self.record["nodes"] if node["class"] == "outside wall"]
         return shapely.union_all(shapely.get_parts(shapely.polygonize(walls)))
 
-    @cached_property
-    def entrance(self) -> int | None:
-        """Which way the plan's entrance faces; None unless the plan has exactly one.
+    def facing(self, points: list) -> int:
+        """Which way a node in the plan's facade faces, where the outside is.
 
-        A horizontal entrance faces the top or the bottom, a vertical one the left or the right; which of
-        the two, by where the outside is: the footprint lies on the other side of it. So an entrance in a
-        facade set back into the plan faces the way it opens.
+        A horizontal node faces the top or the bottom, a vertical one the left or the right; which of the
+        two, by where the outside is: the footprint lies on the other side of it. So a node in a facade set
+        back into the plan faces the way it opens, wherever in the plan it lies.
         """
-        doors = [node["points"] for node in self.record["nodes"] if node["class"] == ENTRANCE]
-        if len(doors) != 1:
-            return None
-        (x0, y0), (x1, y1) = doors[0]
+        (x0, y0), (x1, y1) = points
         middle_x, middle_y = (x0 + x1) / 2, (y0 + y1) / 2
-        # A pixel past the entrance towards the top, or the left: inside the footprint, it faces the other way.
+        # A pixel past the node towards the top, or the left: inside the footprint, it faces the other way.
         if y0 == y1:
             return 1 if shapely.contains_xy(self.footprint, middle_x, middle_y - 1) else 0
         return 3 if shapely.contains_xy(self.footprint, middle_x - 1, middle_y) else 2
+
+    @cached_property
+    def facades(self) -> list:
+        """The facade every node is on, in the record's order: the way it faces for an outside wall
+        segment and the openings in them, None for any other node."""
+        return [self.facing(node["points"]) if node["class"] in FACADE else None for node in self.record["nodes"]]
+
+    @cached_property
+    def entrance(self) -> int | None:
+        """Which way the plan's entrance faces; None unless the plan has exactly one."""
+        doors = [node["points"] for node in self.record["nodes"] if node["class"] == ENTRANCE]
+        if len(doors) != 1:
+            return None
+        return self.facing(doors[0])
