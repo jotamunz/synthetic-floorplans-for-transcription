@@ -208,13 +208,18 @@ quarter of the layout." The facade is always its first word.
 | `count_wall_with_class` | How many exterior walls have windows? / How many partition wall segments do not have any doors? | outside wall, outside wall segment × window; inside wall, inside wall segment × door; each × with, without | a whole number, `0` or more |
 | `count_room_with_class` | How many rooms have at least one window? / How many rooms are without windows? | window × with, without | a whole number, `0` or more |
 | `count_rooms_with_class_on_facade` | How many rooms have at least one window on the left facade of the plan? | window × 4 facades | a whole number, `0` or more |
+| `count_outline_corners` | How many corners does the outline of the plan have? | the plan | a whole number, `4` or more |
+| `count_inside_walls_meeting_facade` | How many interior walls meet the left facade of the plan? | 4 facades | a whole number, `0` or more |
 | `room_class_count` | How many doors does the room with the front door have? | the room the entrance opens into × door, window; in a plan with exactly one entrance | a whole number, `0` or more |
 
 `entrance_wall_has_class` asks about the whole wall, as the drawing shows it. `room_class_count` names its room
 by the entrance it opens into, and counts the openings in that room's walls: a door between it and
 another room counts, the entrance itself does not. `count_wall_with_class` counts
 walls or wall segments, as its target says, `count_room_with_class` rooms, and for a target with *without* count those that
-have none of the class. Of one class, those with and those without add up to all of that kind. `count_rooms_with_class_on_facade` counts the
+have none of the class. Of one class, those with and those without add up to all of that kind. An outline's corners are where it turns, outwards or
+inwards, so a set-back adds corners; where an inside wall meets a facade is not a corner. An inside wall
+meets a facade when one of its ends runs into an outside wall facing that way, as the record's `joined`
+relationship says; a wall meeting two facades counts for both. `count_rooms_with_class_on_facade` counts the
 rooms with at least one window facing the asked way; a corner room with windows on two facades counts
 for both. Having one
 is said several ways, such as "have windows", "have at least one window" and "have one or more windows",

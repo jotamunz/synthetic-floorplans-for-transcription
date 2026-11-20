@@ -373,8 +373,38 @@ def phrase_count_rooms_on_facade(rng: random.Random, target: dict, count: int) -
     return question, words["answers"][form].format(**names)
 
 
+def phrase_outline_corners(rng: random.Random, target: dict, count: int) -> tuple:
+    """'How many corners does the outline of the plan have?' 'The outline of the plan has 8 corners.'"""
+    words = VOCABULARY["count_outline_corners"]
+    plan = plan_name(rng)
+    return rng.choice(words["questions"]).format(plan=plan), words["answer"].format(count=count, plan=plan)
+
+
+def phrase_walls_meeting_facade(rng: random.Random, target: dict, count: int) -> tuple:
+    """'How many interior walls meet the left facade of the plan?' '3 interior walls meet the left facade
+    of the plan.'"""
+    words = VOCABULARY["count_inside_walls_meeting_facade"]
+    wall, walls = class_name(rng, "inside wall")
+    names = {"wall": wall, "walls": walls, "count": count,
+             "facade": facade_name(rng, target["facade"], plan_name(rng))}
+    question = rng.choice(words["questions"]).format(**names)
+    form = "none" if count == 0 else "one" if count == 1 else "many"
+    return question, words["answers"][form].format(**names)
+
+
 #: Every family, in no order that matters.
 FAMILIES = [
+    # How many corners the plan's outline has, where outside walls meet at an angle, outwards or inwards.
+    Family(name="count_outline_corners", category="relationship",
+           find_targets=lambda facts: [{}],
+           compute_answer=lambda facts, target: facts.outline_corners,
+           phrase=phrase_outline_corners),
+    # How many inside walls, as the drawing shows them, meet a facade: run into an outside wall facing that way.
+    Family(name="count_inside_walls_meeting_facade", category="relationship",
+           find_targets=lambda facts: [{"facade": facade} for facade in FACADES],
+           compute_answer=lambda facts, target: sum(target["facade"] in facades
+                                                    for facades in facts.walls_meeting_facades),
+           phrase=phrase_walls_meeting_facade),
     # How many rooms have an opening of a class on a facade, by where the opening faces.
     Family(name="count_rooms_with_class_on_facade", category="relationship",
            find_targets=lambda facts: [{"class": kind, "facade": facade}

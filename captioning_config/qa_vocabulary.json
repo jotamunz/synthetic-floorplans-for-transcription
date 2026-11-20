@@ -353,5 +353,25 @@
       "shared": "{places} of the {plan} share the fewest {plural}, as many in each.",
       "all": "Every quarter of the {plan} has the same number of {plural}."
     }
+  },
+  "count_outline_corners": {
+    "questions": [
+      "How many corners does the outline of the {plan} have?",
+      "How many corners does the outer boundary of the {plan} have?",
+      "Count the corners of the {plan}'s outline."
+    ],
+    "answer": "The outline of the {plan} has {count} corners."
+  },
+  "count_inside_walls_meeting_facade": {
+    "questions": [
+      "How many {walls} meet {facade}?",
+      "How many {walls} run into {facade}?",
+      "Count the {walls} that meet {facade}."
+    ],
+    "answers": {
+      "none": "No {wall} meets {facade}.",
+      "one": "Only 1 {wall} meets {facade}.",
+      "many": "{count} {walls} meet {facade}."
+    }
   }
 }

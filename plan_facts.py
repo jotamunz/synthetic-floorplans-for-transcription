@@ -250,6 +250,31 @@ class Facts:
         walls = [LineString(node["points"]) for node in self.record["nodes"] if node["class"] == "outside wall"]
         return shapely.union_all(shapely.get_parts(shapely.polygonize(walls)))
 
+    @cached_property
+    def outline_corners(self) -> int:
+        """How many corners the plan's outline has: the places along the footprint's edge where it turns,
+        outwards or inwards. Where outside walls carry on straight, or an inside wall meets one, it does not."""
+        corners = 0
+        for part in shapely.get_parts(self.footprint):
+            points = np.array(part.exterior.coords[:-1])
+            before, after = points - np.roll(points, 1, axis=0), np.roll(points, -1, axis=0) - points
+            corners += int(np.count_nonzero(before[:, 0] * after[:, 1] - before[:, 1] * after[:, 0]))
+        return corners
+
+    @cached_property
+    def walls_meeting_facades(self) -> list:
+        """Which facades every inside wall meets, in the order of `walls`: the facades of the outside wall
+        segments any of its segments is joined to; none for an outside wall."""
+        found = [set() for _ in self.walls]
+        nodes = self.record["nodes"]
+        for relationship in self.record["relationships"]:
+            if relationship["type"] != "joined":
+                continue
+            for inside, outside in (relationship["nodes"], relationship["nodes"][::-1]):
+                if nodes[inside]["class"] == "inside wall" and nodes[outside]["class"] == "outside wall":
+                    found[self.segment_walls[inside]].add(self.facades[outside])
+        return found
+
     def facing(self, points: list) -> int:
         """Which way a node in the plan's facade faces, where the outside is.
 
