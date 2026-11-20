@@ -177,6 +177,8 @@ targets name them.
 | `most_in_region` | Which quarter of the plan has the most doors? | door, window; quarters only, as halves overlap | the quarter with the most; several, joined by `, ` in the order top left, top right, bottom left, bottom right, when they share it; `none` when no quarter has any |
 | `fewest_on_facade` | Which facade of the plan has the fewest windows? | window | the facade with the fewest; several, joined by `, ` as above, when they share it |
 | `fewest_in_region` | Which quarter of the plan has the fewest doors? | door, window | the quarter with the fewest; several, joined by `, ` as above, when they share it |
+| `most_in_region_by_direction` | Which quarter of the plan has the most vertical windows? | door, window × horizontal, vertical | as `most_in_region` |
+| `fewest_in_region_by_direction` | Which quarter of the plan has the fewest horizontal doors? | door, window × horizontal, vertical | as `fewest_in_region` |
 
 The two places of a comparison, and the two classes of `compare_class_counts`, are asked about in either
 order; the raw answer names the one with more whatever the order. When every place shares the most or the

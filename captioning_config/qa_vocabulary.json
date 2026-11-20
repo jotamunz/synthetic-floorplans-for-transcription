@@ -328,5 +328,30 @@
       "more": "There are more {more} than {fewer} in {region}.",
       "same": "There are as many {first} as {second} in {region}."
     }
+  },
+  "most_in_region_by_direction": {
+    "classes": ["door", "window"],
+    "questions": [
+      "Which quarter of the {plan} has the most {plural}?",
+      "In which quarter of the {plan} are there the most {plural}?"
+    ],
+    "answers": {
+      "one": "{places} of the {plan} has the most {plural}.",
+      "shared": "{places} of the {plan} share the most {plural}, as many in each.",
+      "all": "Every quarter of the {plan} has the same number of {plural}.",
+      "none": "There are no {plural} in any quarter of the {plan}."
+    }
+  },
+  "fewest_in_region_by_direction": {
+    "classes": ["door", "window"],
+    "questions": [
+      "Which quarter of the {plan} has the fewest {plural}?",
+      "In which quarter of the {plan} are there the fewest {plural}?"
+    ],
+    "answers": {
+      "one": "{places} of the {plan} has the fewest {plural}.",
+      "shared": "{places} of the {plan} share the fewest {plural}, as many in each.",
+      "all": "Every quarter of the {plan} has the same number of {plural}."
+    }
   }
 }

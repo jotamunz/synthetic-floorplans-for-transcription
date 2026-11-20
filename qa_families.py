@@ -113,9 +113,11 @@ def short_facade_names(rng: random.Random, facades: list) -> list:
     return [template.format(side=words["sides"][facade]) for facade in facades]
 
 
-def count_in_region(facts: Facts, kind: str, row: int, column: int) -> int:
-    """How many nodes of a class lie clearly in a part of the plan."""
-    return sum(entity.kind == kind and in_region(entity, row, column) for entity in facts.entities)
+def count_in_region(facts: Facts, kind: str, row: int, column: int, direction: int | None = None) -> int:
+    """How many nodes of a class lie clearly in a part of the plan; only those running one way, 0
+    horizontal or 1 vertical, when a direction is given."""
+    return sum(entity.kind == kind and in_region(entity, row, column)
+               and (direction is None or entity.direction == direction) for entity in facts.entities)
 
 
 def count_on_facade(facts: Facts, kind: str, facade: int) -> int:
@@ -144,12 +146,16 @@ def listed(names: list) -> str:
     return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
 
 
-def phrase_extreme(rng: random.Random, family: str, kind: str, labels: list, names: list, extreme: str) -> tuple:
+def phrase_extreme(rng: random.Random, family: str, kind: str, labels: list, names: list, extreme: str,
+                   direction: int | None = None) -> tuple:
     """'Which facade of the plan has the most windows?' 'The left facade of the plan has the most windows.'
-    The same for the fewest. `labels` and `names` are every place the question is about, in the same order;
-    several places sharing the most are all named, and all of them are said to have as many."""
+    The same for the fewest, and for those running one way: 'the most vertical windows'. `labels` and
+    `names` are every place the question is about, in the same order; several places sharing the most are
+    all named, and all of them are said to have as many."""
     words = VOCABULARY[family]
     plural = class_name(rng, kind)[1]
+    if direction is not None:
+        plural = f"{VOCABULARY['directions'][direction]} {plural}"
     plan = plan_name(rng)
     question = rng.choice(words["questions"]).format(plural=plural, plan=plan)
     if extreme == "none":
@@ -539,6 +545,28 @@ FAMILIES = [
            phrase=lambda rng, target, fewest: phrase_extreme(
                rng, "fewest_in_region", target["class"], [region_label(*quarter) for quarter in QUARTERS],
                short_region_names(rng, QUARTERS), fewest)),
+    # Which quarter of the plan has the most of a class running one way.
+    Family(name="most_in_region_by_direction", category="compare_counts",
+           find_targets=lambda facts: [{"class": kind, "direction": direction}
+                                       for kind in VOCABULARY["most_in_region_by_direction"]["classes"]
+                                       for direction in range(len(VOCABULARY["directions"]))],
+           compute_answer=lambda facts, target: extreme_in(
+               [count_in_region(facts, target["class"], *quarter, target["direction"]) for quarter in QUARTERS],
+               [region_label(*quarter) for quarter in QUARTERS]),
+           phrase=lambda rng, target, most: phrase_extreme(
+               rng, "most_in_region_by_direction", target["class"], [region_label(*quarter) for quarter in QUARTERS],
+               short_region_names(rng, QUARTERS), most, target["direction"])),
+    # Which quarter of the plan has the fewest of a class running one way.
+    Family(name="fewest_in_region_by_direction", category="compare_counts",
+           find_targets=lambda facts: [{"class": kind, "direction": direction}
+                                       for kind in VOCABULARY["fewest_in_region_by_direction"]["classes"]
+                                       for direction in range(len(VOCABULARY["directions"]))],
+           compute_answer=lambda facts, target: extreme_in(
+               [count_in_region(facts, target["class"], *quarter, target["direction"]) for quarter in QUARTERS],
+               [region_label(*quarter) for quarter in QUARTERS], fewest=True),
+           phrase=lambda rng, target, fewest: phrase_extreme(
+               rng, "fewest_in_region_by_direction", target["class"], [region_label(*quarter) for quarter in QUARTERS],
+               short_region_names(rng, QUARTERS), fewest, target["direction"])),
     # In which of two parts of the plan there are more of a class: opposite halves, or two quarters.
     Family(name="compare_region_class_counts", category="compare_counts",
            find_targets=lambda facts: [{"class": kind, "first": first, "second": second}
