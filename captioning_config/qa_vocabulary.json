@@ -288,5 +288,33 @@
       "inside wall segment": ["door"]
     }
   },
-  "count_room_with_class": {"classes": ["window"]}
+  "count_room_with_class": {"classes": ["window"]},
+  "room_class_count": {
+    "classes": ["door", "window"],
+    "rooms": {
+      "entrance": ["the room with the {entrance}", "the room the {entrance} opens into"]
+    },
+    "questions": [
+      "How many {plural} does {room} have?",
+      "How many {plural} are there in {room}?",
+      "Count the {plural} of {room} in the {plan}."
+    ],
+    "answers": {
+      "none": "{room} has no {plural}.",
+      "one": "{room} has 1 {singular}.",
+      "many": "{room} has {count} {plural}."
+    }
+  },
+  "count_rooms_with_class_on_facade": {
+    "classes": ["window"],
+    "questions": [
+      "How many {rooms} {having} on {facade}?",
+      "Count the {rooms} that {having} on {facade}."
+    ],
+    "answers": {
+      "none": "No {room} {has} on {facade}.",
+      "one": "Only 1 {room} {has} on {facade}.",
+      "many": "{count} {rooms} {having} on {facade}."
+    }
+  }
 }

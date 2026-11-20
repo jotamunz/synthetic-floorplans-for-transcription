@@ -326,8 +326,62 @@ def phrase_count_holders_with(rng: random.Random, holder: str, target: dict, cou
     return question, words["answers"][which][form].format(**names)
 
 
+def entrance_room(facts: Facts) -> int:
+    """The room the entrance opens into, by its position in `Facts.room_outlines`."""
+    return next(room for room, openings in enumerate(facts.openings_by_room) if openings.get(ENTRANCE, 0))
+
+
+def phrase_room_class_count(rng: random.Random, target: dict, count: int) -> tuple:
+    """'How many doors does the room with the front door have?' 'The room with the front door has 3 doors.'
+    The room is named by the entrance it opens into, the same in question and answer."""
+    words = VOCABULARY["room_class_count"]
+    singular, plural = class_name(rng, target["class"])
+    room = rng.choice(words["rooms"][target["room"]]).format(entrance=class_name(rng, ENTRANCE)[0])
+    names = {"singular": singular, "plural": plural, "room": room, "count": count, "plan": plan_name(rng)}
+    question = rng.choice(words["questions"]).format(**names)
+    form = "none" if count == 0 else "one" if count == 1 else "many"
+    answer = words["answers"][form].format(**names)
+    return question, answer[0].upper() + answer[1:]
+
+
+def count_rooms_on_facade(facts: Facts, kind: str, facade: int) -> int:
+    """How many rooms have an opening of a class on a facade, by where the opening faces."""
+    return len({room for at, rooms in facts.opening_rooms.items()
+                if facts.record["nodes"][at]["class"] == kind and facts.facades[at] == facade for room in rooms})
+
+
+def phrase_count_rooms_on_facade(rng: random.Random, target: dict, count: int) -> tuple:
+    """'How many rooms have at least one window on the left facade of the plan?' '2 rooms have at least one
+    window on the left facade of the plan.' Having one is said as `count_holders_with_class` says it."""
+    words = VOCABULARY["count_rooms_with_class_on_facade"]
+    room, rooms = class_name(rng, "room")
+    singular, plural = class_name(rng, target["class"])
+    having_plural, having_singular = rng.choice(VOCABULARY["count_holders_with_class"]["having"]["with"])
+    names = {"singular": singular, "plural": plural}
+    names |= {"room": room, "rooms": rooms, "count": count, "having": having_plural.format(**names),
+              "has": having_singular.format(**names), "facade": facade_name(rng, target["facade"], plan_name(rng))}
+    question = rng.choice(words["questions"]).format(**names)
+    form = "none" if count == 0 else "one" if count == 1 else "many"
+    return question, words["answers"][form].format(**names)
+
+
 #: Every family, in no order that matters.
 FAMILIES = [
+    # How many rooms have an opening of a class on a facade, by where the opening faces.
+    Family(name="count_rooms_with_class_on_facade", category="relationship",
+           find_targets=lambda facts: [{"class": kind, "facade": facade}
+                                       for kind in VOCABULARY["count_rooms_with_class_on_facade"]["classes"]
+                                       for facade in FACADES],
+           compute_answer=lambda facts, target: count_rooms_on_facade(facts, target["class"], target["facade"]),
+           phrase=phrase_count_rooms_on_facade),
+    # How many openings of a class a room has, the room named by what it holds: for now the room the
+    # entrance opens into. Asked only of a plan with a single entrance.
+    Family(name="room_class_count", category="relationship",
+           find_targets=lambda facts: [{"room": "entrance", "class": kind}
+                                       for kind in VOCABULARY["room_class_count"]["classes"]]
+           if facts.entrance is not None else [],
+           compute_answer=lambda facts, target: facts.openings_by_room[entrance_room(facts)].get(target["class"], 0),
+           phrase=phrase_room_class_count),
     # Whether the wall the entrance stands in has an opening of a class too: the whole wall, as the drawing
     # shows it. Asked only of a plan with a single entrance.
     Family(name="entrance_wall_has_class", category="relationship",

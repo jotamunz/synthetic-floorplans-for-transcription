@@ -182,22 +182,29 @@ class Facts:
         return list(shapely.get_parts(shapely.polygonize(walls)))
 
     @cached_property
-    def openings_by_room(self) -> list:
-        """How many openings of each class every room has, in the order of `room_outlines`: those in its
-        walls, found a pixel to either side of an opening's middle. A door opens into two rooms, and a window
-        or the entrance into one, the other side being outside."""
-        found = [Counter() for _ in self.room_outlines]
-        for node in self.record["nodes"]:
+    def opening_rooms(self) -> dict:
+        """The rooms every opening opens into, by the opening's position in the record and the rooms' in
+        `room_outlines`: those a pixel to either side of its middle. A door opens into two rooms, and a
+        window or the entrance into one, the other side being outside."""
+        found = {}
+        for at, node in enumerate(self.record["nodes"]):
             if node["class"] in WALLS:
                 continue
             (x0, y0), (x1, y1) = node["points"]
             middle_x, middle_y = (x0 + x1) / 2, (y0 + y1) / 2
             across = [(0, -1), (0, 1)] if y0 == y1 else [(-1, 0), (1, 0)]
-            for dx, dy in across:
-                for room, outline in enumerate(self.room_outlines):
-                    if shapely.contains_xy(outline, middle_x + dx, middle_y + dy):
-                        found[room][node["class"]] += 1
-                        break
+            found[at] = [room for dx, dy in across for room, outline in enumerate(self.room_outlines)
+                         if shapely.contains_xy(outline, middle_x + dx, middle_y + dy)]
+        return found
+
+    @cached_property
+    def openings_by_room(self) -> list:
+        """How many openings of each class every room has, in the order of `room_outlines`: those in its
+        walls."""
+        found = [Counter() for _ in self.room_outlines]
+        for at, rooms in self.opening_rooms.items():
+            for room in rooms:
+                found[room][self.record["nodes"][at]["class"]] += 1
         return found
 
     @cached_property
