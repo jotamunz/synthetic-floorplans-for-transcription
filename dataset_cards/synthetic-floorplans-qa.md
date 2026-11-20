@@ -44,8 +44,9 @@ Instruction tuning and evaluation of a vision-language model on floor plans. The
 the drawing: the model sees the image only, and every answer can be read from it. The answers are worked
 out from the plans' **true records**, so they are ground truth.
 
-The questions are about the plan as a whole, its parts and its kinds of elements, never about single
-labelled nodes or the relationships between them.
+The questions are about the plan as a whole, its parts, its kinds of elements and how they stand in one
+another, never about single labelled nodes: an element is named by what it is, such as "the entrance" or
+"the wall with the entrance", never by a label of its record.
 
 ## Usage
 
@@ -113,8 +114,15 @@ The questions share a few terms, each with one meaning across the set.
 - **Walls and wall segments.** A *wall* is a straight wall as the drawing shows it. A *wall segment* is a
   piece of one as the record holds it, ended wherever another wall meets it, so one wall can be several
   segments. Questions about walls count walls; questions about wall segments count segments.
+- **Openings in walls.** Every door, window and the entrance stands in one wall segment, as the record's
+  `in` relationship says, and so in the wall that segment is a piece of. A wall *has* a window when a
+  window stands in any of its segments. Two openings are in the same wall when they stand in the same
+  straight wall, even across a place where another wall meets it; a corner or a set-back ends the wall.
 - **Rooms.** Every room but the living room is entered through a door of its own, so a plan has one room
-  more than it has doors. Balconies are rooms.
+  more than it has doors. Balconies are rooms. Which room has which openings is found from the drawing's
+  walls: the walls run through their doors and windows, so together they enclose every room, and an
+  opening belongs to the rooms on either side of it. A door belongs to two rooms; a window and the
+  entrance to one.
 - **Direction.** A wall, door or window is horizontal or vertical, the way it runs.
 - **Regions: where something lies.** The plan's halves (top, bottom, left, right) and quarters (top left,
   top right, bottom left, bottom right), measured on the box around its outside walls. Around the middle
@@ -188,6 +196,20 @@ quarter of the layout." The facade is always its first word.
 | family | asks | targets | raw answers |
 |---|---|---|---|
 | `plan_shape` | What shape is the layout? | the plan, when its shape is evident | `square`, `wide`, `tall` |
+
+### Relationship
+
+| family | asks | targets | raw answers |
+|---|---|---|---|
+| `entrance_wall_has_class` | Is there a window in the same wall as the front door? | window, in a plan with exactly one entrance | `True`, `False` |
+| `count_wall_with_class` | How many exterior walls have windows? / How many partition wall segments do not have any doors? | outside wall, outside wall segment × window; inside wall, inside wall segment × door; each × with, without | a whole number, `0` or more |
+| `count_room_with_class` | How many rooms have at least one window? / How many rooms are without windows? | window × with, without | a whole number, `0` or more |
+
+`entrance_wall_has_class` asks about the whole wall, as the drawing shows it. `count_wall_with_class` counts
+walls or wall segments, as its target says, `count_room_with_class` rooms, and for a target with *without* count those that
+have none of the class. Of one class, those with and those without add up to all of that kind. Having one
+is said several ways, such as "have windows", "have at least one window" and "have one or more windows",
+and not having one as "have no windows", "do not have any windows" and "are without windows".
 
 ## Statistics
 

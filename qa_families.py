@@ -273,8 +273,82 @@ def phrase_plan_shape(rng: random.Random, target: dict, shape: str) -> tuple:
     return rng.choice(words["questions"]).format(plan=plan), words["answers"][shape].format(plan=plan)
 
 
+def entrance_wall_has(facts: Facts, kind: str) -> bool:
+    """Whether the wall the entrance stands in, the whole wall as the drawing shows it, has an opening of a
+    class too."""
+    entrance = next(at for at, node in enumerate(facts.record["nodes"]) if node["class"] == ENTRANCE)
+    wall = facts.segment_walls[facts.holders[entrance]]
+    return facts.openings_by_wall.get(wall, {}).get(kind, 0) > 0
+
+
+def phrase_entrance_wall_has(rng: random.Random, target: dict, has: bool) -> tuple:
+    """'Is there a window in the same wall as the front door?' 'Yes, the wall with the front door has a
+    window too.'"""
+    words = VOCABULARY["entrance_wall_has_class"]
+    singular, plural = class_name(rng, target["class"])
+    names = {"singular": singular, "plural": plural, "a_singular": with_article(singular),
+             "entrance": class_name(rng, ENTRANCE)[0], "plan": plan_name(rng)}
+    question = rng.choice(words["questions"]).format(**names)
+    return question, words["answers"]["yes" if has else "no"].format(**names)
+
+
+def openings_of(facts: Facts, holder: str) -> list:
+    """The openings of every holder of a kind, by its name in `Facts.counts`, each as a count per class:
+    the walls as the drawing shows them, the wall segments as the record holds them, or the rooms."""
+    if holder == "room":
+        return facts.openings_by_room
+    if holder.endswith(" segment"):
+        wall = holder.removesuffix(" segment")
+        return [facts.openings_by_segment.get(at, {}) for at, node in enumerate(facts.record["nodes"])
+                if node["class"] == wall]
+    return [facts.openings_by_wall.get(at, {}) for at, entity in enumerate(facts.walls) if entity.kind == holder]
+
+
+def count_holders_with(facts: Facts, holder: str, kind: str, has: bool) -> int:
+    """How many walls, wall segments or rooms have an opening of a class, or have none."""
+    return sum((openings.get(kind, 0) > 0) == has for openings in openings_of(facts, holder))
+
+
+def phrase_count_holders_with(rng: random.Random, holder: str, target: dict, count: int) -> tuple:
+    """'How many rooms have at least one window?' '3 rooms of the plan have at least one window.', or those
+    without. Whether they have one is said one of several ways, the same in question and answer, in its
+    plural form or, for a single one, its singular."""
+    words = VOCABULARY["count_holders_with_class"]
+    which = "with" if target["has"] else "without"
+    holder_singular, holder_plural = class_name(rng, holder)
+    singular, plural = class_name(rng, target["class"])
+    having_plural, having_singular = rng.choice(words["having"][which])
+    names = {"singular": singular, "plural": plural}
+    names |= {"holder": holder_singular, "holders": holder_plural, "count": count, "plan": plan_name(rng),
+              "having": having_plural.format(**names), "has": having_singular.format(**names)}
+    question = rng.choice(words["questions"]).format(**names)
+    form = "none" if count == 0 else "one" if count == 1 else "many"
+    return question, words["answers"][which][form].format(**names)
+
+
 #: Every family, in no order that matters.
 FAMILIES = [
+    # Whether the wall the entrance stands in has an opening of a class too: the whole wall, as the drawing
+    # shows it. Asked only of a plan with a single entrance.
+    Family(name="entrance_wall_has_class", category="relationship",
+           find_targets=lambda facts: [{"class": kind} for kind in VOCABULARY["entrance_wall_has_class"]["classes"]]
+           if facts.entrance is not None else [],
+           compute_answer=lambda facts, target: entrance_wall_has(facts, target["class"]),
+           phrase=phrase_entrance_wall_has),
+    # How many walls of a class have an opening of a class, or have none: walls as the drawing shows them,
+    # or wall segments as the record holds them, each with the classes of openings it is asked about.
+    Family(name="count_wall_with_class", category="relationship",
+           find_targets=lambda facts: [{"holder": holder, "class": kind, "has": has}
+                                       for holder, kinds in VOCABULARY["count_wall_with_class"]["holders"].items()
+                                       for kind in kinds for has in (True, False)],
+           compute_answer=lambda facts, target: count_holders_with(facts, target["holder"], target["class"], target["has"]),
+           phrase=lambda rng, target, count: phrase_count_holders_with(rng, target["holder"], target, count)),
+    # How many rooms have an opening of a class, or have none.
+    Family(name="count_room_with_class", category="relationship",
+           find_targets=lambda facts: [{"class": kind, "has": has}
+                                       for kind in VOCABULARY["count_room_with_class"]["classes"] for has in (True, False)],
+           compute_answer=lambda facts, target: count_holders_with(facts, "room", target["class"], target["has"]),
+           phrase=lambda rng, target, count: phrase_count_holders_with(rng, "room", target, count)),
     # How the plan's outline is shaped: square, wide or tall. A plan whose shape is not evident, in between
     # square and elongated, has no target, so it is never asked.
     Family(name="plan_shape", category="shape",

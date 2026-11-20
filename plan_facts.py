@@ -23,6 +23,8 @@ it, ended wherever another wall meets it. The record's classes name its pieces, 
     facts.counts["outside wall"]            # 16 walls, as the drawing shows them
     facts.counts["outside wall segment"]    # 23 pieces, as the record holds them
     facts.walls[3].direction    # 1, vertical, a whole wall
+    facts.openings_by_wall[3]   # Counter({'window': 2}), the openings standing in it
+    facts.openings_by_room[0]   # Counter({'door': 3, 'window': 2}), the openings of a room's walls
     facts.entities[12].row      # 1, the top
     facts.entrance              # 1, facing the bottom
     facts.facades[12]           # 2, on the left facade; None for a node in no facade
@@ -128,6 +130,75 @@ class Facts:
     def walls(self) -> list:
         """Every wall as the drawing shows it, outside walls first, each of them along its whole length."""
         return [self.entity(kind, points) for kind in WALLS for points in join_walls(self.record, kind)]
+
+    @cached_property
+    def holders(self) -> dict:
+        """The wall segment every opening stands in, by their positions in the record: its `in` relationship,
+        which names the opening first."""
+        return {opening: segment for relationship in self.record["relationships"] if relationship["type"] == "in"
+                for opening, segment in [relationship["nodes"]]}
+
+    @cached_property
+    def segment_walls(self) -> dict:
+        """The wall of `walls` every wall segment is a piece of, by the segment's position in the record and
+        the wall's in `walls`: the wall of its class on its line whose ends reach past both of its own."""
+        joined = [(kind, points) for kind in WALLS for points in join_walls(self.record, kind)]
+        found = {}
+        for at, node in enumerate(self.record["nodes"]):
+            if node["class"] not in WALLS:
+                continue
+            (x0, y0), (x1, y1) = node["points"]
+            for index, (kind, ((a, b), (c, d))) in enumerate(joined):
+                horizontal = y0 == y1 and b == d == y0 and a <= min(x0, x1) and max(x0, x1) <= c
+                vertical = x0 == x1 and a == c == x0 and b <= min(y0, y1) and max(y0, y1) <= d
+                if kind == node["class"] and (horizontal or vertical):
+                    found[at] = index
+                    break
+        return found
+
+    @cached_property
+    def openings_by_segment(self) -> dict:
+        """How many openings of each class stand in every wall segment, by the segment's position in the
+        record; a segment with none is left out."""
+        found = {}
+        for opening, segment in self.holders.items():
+            found.setdefault(segment, Counter())[self.record["nodes"][opening]["class"]] += 1
+        return found
+
+    @cached_property
+    def openings_by_wall(self) -> dict:
+        """How many openings of each class stand in every wall as the drawing shows it, by its position in
+        `walls`: those of all its segments; a wall with none is left out."""
+        found = {}
+        for segment, openings in self.openings_by_segment.items():
+            found.setdefault(self.segment_walls[segment], Counter()).update(openings)
+        return found
+
+    @cached_property
+    def room_outlines(self) -> list:
+        """Every room, balconies among them, as a polygon: the areas all walls enclose. The record runs a wall
+        through its doors and windows, so the walls alone close every room."""
+        walls = [LineString(node["points"]) for node in self.record["nodes"] if node["class"] in WALLS]
+        return list(shapely.get_parts(shapely.polygonize(walls)))
+
+    @cached_property
+    def openings_by_room(self) -> list:
+        """How many openings of each class every room has, in the order of `room_outlines`: those in its
+        walls, found a pixel to either side of an opening's middle. A door opens into two rooms, and a window
+        or the entrance into one, the other side being outside."""
+        found = [Counter() for _ in self.room_outlines]
+        for node in self.record["nodes"]:
+            if node["class"] in WALLS:
+                continue
+            (x0, y0), (x1, y1) = node["points"]
+            middle_x, middle_y = (x0 + x1) / 2, (y0 + y1) / 2
+            across = [(0, -1), (0, 1)] if y0 == y1 else [(-1, 0), (1, 0)]
+            for dx, dy in across:
+                for room, outline in enumerate(self.room_outlines):
+                    if shapely.contains_xy(outline, middle_x + dx, middle_y + dy):
+                        found[room][node["class"]] += 1
+                        break
+        return found
 
     @cached_property
     def counts(self) -> Counter:

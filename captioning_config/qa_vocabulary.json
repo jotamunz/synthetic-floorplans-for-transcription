@@ -236,5 +236,57 @@
       "wide": "The {plan} is wider than it is tall.",
       "tall": "The {plan} is taller than it is wide."
     }
-  }
+  },
+  "entrance_wall_has_class": {
+    "classes": ["window"],
+    "questions": [
+      "Is there {a_singular} in the same wall as the {entrance}?",
+      "Does the wall with the {entrance} have {a_singular}?",
+      "Is the {entrance} in a wall that also has {a_singular}?"
+    ],
+    "answers": {
+      "yes": "Yes, the wall with the {entrance} has {a_singular} too.",
+      "no": "No, the wall with the {entrance} has no {plural}."
+    }
+  },
+  "count_holders_with_class": {
+    "having": {
+      "with": [
+        ["have {plural}", "has {plural}"],
+        ["have at least one {singular}", "has at least one {singular}"],
+        ["have one or more {plural}", "has one or more {plural}"]
+      ],
+      "without": [
+        ["have no {plural}", "has no {plural}"],
+        ["do not have any {plural}", "does not have any {plural}"],
+        ["are without {plural}", "is without {plural}"]
+      ]
+    },
+    "questions": [
+      "How many {holders} {having}?",
+      "How many {holders} of the {plan} {having}?",
+      "Count the {holders} that {having} in the {plan}."
+    ],
+    "answers": {
+      "with": {
+        "none": "None of the {holders} of the {plan} {having}.",
+        "one": "Only 1 {holder} of the {plan} {has}.",
+        "many": "{count} {holders} of the {plan} {having}."
+      },
+      "without": {
+        "none": "Every {holder} of the {plan} has at least one {singular}.",
+        "one": "Only 1 {holder} of the {plan} {has}.",
+        "many": "{count} {holders} of the {plan} {having}."
+      }
+    }
+  },
+  "count_wall_with_class": {
+    "holders": {
+      "outside wall": ["window"],
+      "outside wall segment": ["window"],
+      "inside wall": ["door"],
+      "inside wall segment": ["door"]
+    }
+  },
+  "count_room_with_class": {"classes": ["window"]}
 }
