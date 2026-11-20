@@ -129,6 +129,12 @@ class Facts:
         return counts
 
     @cached_property
+    def rooms(self) -> int:
+        """How many rooms the plan has, balconies among them. The generator gives every room but the living
+        room one door, into it from the room it opens off, so a plan has one room more than doors."""
+        return self.counts["door"] + 1
+
+    @cached_property
     def shape(self) -> int:
         """How the plan's outline lies, measured on the box around its outside walls."""
         width, height = np.ptp(self.outline, axis=0)

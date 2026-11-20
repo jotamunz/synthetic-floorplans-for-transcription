@@ -4,11 +4,14 @@
   "columns": ["", "left", "right"],
   "regions": {
     "halves": ["the {side} half of the {plan}", "the {side} part of the {plan}"],
-    "quarters": ["the {row} {column} quarter of the {plan}", "the {row} {column} part of the {plan}"]
+    "quarters": ["the {row} {column} quarter of the {plan}", "the {row} {column} part of the {plan}"],
+    "short_halves": ["the {side} half", "the {side} part"],
+    "short_quarters": ["the {row} {column} quarter", "the {row} {column} part"]
   },
   "facades": {
     "sides": ["top", "bottom", "left", "right"],
-    "names": ["the {side} facade of the {plan}", "the facade of the {plan} facing the {side}"]
+    "names": ["the {side} facade of the {plan}", "the facade of the {plan} facing the {side}"],
+    "short_names": ["the {side} facade", "the facade facing the {side}"]
   },
   "count_in_plan": {
     "classes": ["outside wall", "inside wall", "outside wall segment", "inside wall segment", "door", "window"],
@@ -46,6 +49,103 @@
     "answers": {
       "yes": "Yes, there is {a_singular} on {facade}.",
       "no": "No, there is no {singular} on {facade}."
+    }
+  },
+  "count_in_region": {
+    "classes": ["door", "window"],
+    "questions": [
+      "How many {plural} are there in {region}?",
+      "How many {plural} does {region} have?",
+      "Count the {plural} in {region}."
+    ],
+    "answers": {
+      "none": "There are no {plural} in {region}.",
+      "one": "There is 1 {singular} in {region}.",
+      "many": "There are {count} {plural} in {region}."
+    }
+  },
+  "count_on_facade": {
+    "classes": ["window"],
+    "questions": [
+      "How many {plural} are there on {facade}?",
+      "How many {plural} does {facade} have?",
+      "Count the {plural} on {facade}."
+    ],
+    "answers": {
+      "none": "There are no {plural} on {facade}.",
+      "one": "There is 1 {singular} on {facade}.",
+      "many": "There are {count} {plural} on {facade}."
+    }
+  },
+  "count_rooms": {
+    "questions": [
+      "How many {plural} are there in the {plan}?",
+      "How many {plural} does the {plan} have?",
+      "Count the {plural} in the {plan}."
+    ],
+    "answers": {
+      "one": "The {plan} has a single {singular}.",
+      "many": "There are {count} {plural} in the {plan}."
+    }
+  },
+  "compare_class_counts": {
+    "pairs": [["window", "door"], ["inside wall", "outside wall"], ["window", "outside wall"], ["door", "inside wall"]],
+    "questions": [
+      "Are there more {first} or {second} in the {plan}?",
+      "Does the {plan} have more {first} or more {second}?",
+      "Which are there more of in the {plan}, {first} or {second}?"
+    ],
+    "answers": {
+      "more": "There are more {more} than {fewer} in the {plan}.",
+      "same": "There are as many {first} as {second} in the {plan}."
+    }
+  },
+  "compare_facade_class_counts": {
+    "classes": ["window"],
+    "questions": [
+      "On which facade of the {plan} are there more {plural}, {first} or {second}?",
+      "Are there more {plural} on {first} or on {second} of the {plan}?",
+      "Which has more {plural}, {first} or {second} of the {plan}?"
+    ],
+    "answers": {
+      "more": "There are more {plural} on {more} than on {fewer} of the {plan}.",
+      "same": "There are as many {plural} on {first} as on {second} of the {plan}."
+    }
+  },
+  "compare_region_class_counts": {
+    "classes": ["door", "window"],
+    "questions": [
+      "In which part of the {plan} are there more {plural}, {first} or {second}?",
+      "Are there more {plural} in {first} or in {second} of the {plan}?",
+      "Which has more {plural}, {first} or {second} of the {plan}?"
+    ],
+    "answers": {
+      "more": "There are more {plural} in {more} than in {fewer} of the {plan}.",
+      "same": "There are as many {plural} in {first} as in {second} of the {plan}."
+    }
+  },
+  "most_on_facade": {
+    "classes": ["window"],
+    "questions": [
+      "Which facade of the {plan} has the most {plural}?",
+      "On which facade of the {plan} are there the most {plural}?"
+    ],
+    "answers": {
+      "one": "{places} of the {plan} has the most {plural}.",
+      "shared": "{places} of the {plan} share the most {plural}, as many on each.",
+      "none": "There are no {plural} on any facade of the {plan}."
+    }
+  },
+  "most_in_region": {
+    "classes": ["door", "window"],
+    "questions": [
+      "Which quarter of the {plan} has the most {plural}?",
+      "In which quarter of the {plan} are there the most {plural}?"
+    ],
+    "answers": {
+      "one": "{places} of the {plan} has the most {plural}.",
+      "shared": "{places} of the {plan} share the most {plural}, as many in each.",
+      "none": "There are no {plural} in any quarter of the {plan}."
     }
   }
 }

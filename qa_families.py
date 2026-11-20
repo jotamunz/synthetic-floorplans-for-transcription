@@ -14,6 +14,7 @@ against it.
 
 import random
 from dataclasses import dataclass
+from itertools import combinations
 from typing import Any, Callable
 
 from captioning_utils import config
@@ -24,9 +25,11 @@ VOCABULARY = config("qa_vocabulary.json")
 
 #: What each kind is called, under its name in `Facts.counts`: a class as the image captioning set calls it,
 #: a wall as the drawing shows it, and a wall segment as the entity captioning sets call the record's
-#: pieces. Its singular and plural names are in the same order, so that a name can be taken in both.
+#: pieces; and a room as the image captioning set calls it. Its singular and plural names are in the same
+#: order, so that a name can be taken in both.
 CLASSES = {**config("vocabulary.json")["classes"],
-           **{f"{kind} segment": names for kind, names in config("entity_vocabulary.json")["classes"].items()}}
+           **{f"{kind} segment": names for kind, names in config("entity_vocabulary.json")["classes"].items()},
+           "room": config("vocabulary.json")["rooms"]}
 
 
 @dataclass(frozen=True)
@@ -80,6 +83,82 @@ def facade_name(rng: random.Random, facade: int, plan: str) -> str:
     return rng.choice(words["names"]).format(side=words["sides"][facade], plan=plan)
 
 
+#: The four quarters of the plan, and its four facades.
+QUARTERS = [(1, 1), (1, 2), (2, 1), (2, 2)]
+FACADES = list(range(len(VOCABULARY["facades"]["sides"])))
+
+#: The pairs of parts a comparison can ask about: the opposite halves, and any two quarters; and any two facades.
+REGION_PAIRS = [((1, 0), (2, 0)), ((0, 1), (0, 2))] + list(combinations(QUARTERS, 2))
+FACADE_PAIRS = list(combinations(FACADES, 2))
+
+
+def region_label(row: int, column: int) -> str:
+    """A part of the plan as an answer's value: 'top', 'bottom left' …"""
+    return " ".join(word for word in (VOCABULARY["rows"][row], VOCABULARY["columns"][column]) if word)
+
+
+def short_region_names(rng: random.Random, regions: list) -> list:
+    """Parts of the plan, all halves or all quarters, named alike: 'the top half', 'the bottom half' …"""
+    rows, columns, words = VOCABULARY["rows"], VOCABULARY["columns"], VOCABULARY["regions"]
+    quarters = all(row and column for row, column in regions)
+    template = rng.choice(words["short_quarters"] if quarters else words["short_halves"])
+    return [template.format(row=rows[row], column=columns[column], side=rows[row] or columns[column])
+            for row, column in regions]
+
+
+def short_facade_names(rng: random.Random, facades: list) -> list:
+    """Facades named alike: 'the left facade', 'the facade facing the top' …"""
+    words = VOCABULARY["facades"]
+    template = rng.choice(words["short_names"])
+    return [template.format(side=words["sides"][facade]) for facade in facades]
+
+
+def count_in_region(facts: Facts, kind: str, row: int, column: int) -> int:
+    """How many nodes of a class lie clearly in a part of the plan."""
+    return sum(entity.kind == kind and in_region(entity, row, column) for entity in facts.entities)
+
+
+def count_on_facade(facts: Facts, kind: str, facade: int) -> int:
+    """How many nodes of a class are on a facade, by where they face."""
+    return sum(node["class"] == kind and on == facade for node, on in zip(facts.record["nodes"], facts.facades))
+
+
+def more_in(counts: list, labels: list) -> str:
+    """The label of the place with more of two counts; 'same' when as many."""
+    if counts[0] == counts[1]:
+        return "same"
+    return labels[0] if counts[0] > counts[1] else labels[1]
+
+
+def most_in(counts: list, labels: list) -> str:
+    """The labels of the places with the most of a count, joined by ', ' when several share it: 'left',
+    'top, left'; 'none' when every place has none."""
+    if max(counts) == 0:
+        return "none"
+    return ", ".join(label for count, label in zip(counts, labels) if count == max(counts))
+
+
+def listed(names: list) -> str:
+    """'the left facade', 'the left facade and the top facade', 'a, b and c'."""
+    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
+
+
+def phrase_most(rng: random.Random, family: str, kind: str, labels: list, names: list, most: str) -> tuple:
+    """'Which facade of the plan has the most windows?' 'The left facade of the plan has the most windows.'
+    `labels` and `names` are every place the question is about, in the same order; several places sharing
+    the most are all named."""
+    words = VOCABULARY[family]
+    plural = class_name(rng, kind)[1]
+    plan = plan_name(rng)
+    question = rng.choice(words["questions"]).format(plural=plural, plan=plan)
+    if most == "none":
+        return question, words["answers"]["none"].format(plural=plural, plan=plan)
+    winners = [names[labels.index(label)] for label in most.split(", ")]
+    form = "one" if len(winners) == 1 else "shared"
+    answer = words["answers"][form].format(places=listed(winners), plural=plural, plan=plan)
+    return question, answer[0].upper() + answer[1:]
+
+
 def phrase_exists(rng: random.Random, family: str, kind: str, where: dict, exists: bool) -> tuple:
     """A yes or no question of whether there is one of a class somewhere, and its answer, both naming the
     class and the place the same; `where` fills the place in the family's sentences."""
@@ -90,14 +169,61 @@ def phrase_exists(rng: random.Random, family: str, kind: str, where: dict, exist
     return question, words["answers"]["yes" if exists else "no"].format(**names)
 
 
-def phrase_count_in_plan(rng: random.Random, target: dict, count: int) -> tuple:
-    """'How many windows does the layout have?' 'There are 6 windows in the layout.'"""
-    words = VOCABULARY["count_in_plan"]
-    singular, plural = class_name(rng, target["class"])
-    plan = rng.choice(VOCABULARY["plans"])
-    question = rng.choice(words["questions"]).format(plural=plural, plan=plan)
+def plan_name(rng: random.Random) -> str:
+    """What a question calls the plan: 'floor plan', 'layout' …"""
+    return rng.choice(VOCABULARY["plans"])
+
+
+def phrase_count(rng: random.Random, family: str, kind: str, where: dict, count: int) -> tuple:
+    """A question of how many of a class there are somewhere, and its answer, by whether there are none,
+    one or more: 'How many windows does the layout have?' 'There are 6 windows in the layout.' `where`
+    fills the place in the family's sentences."""
+    words = VOCABULARY[family]
+    singular, plural = class_name(rng, kind)
+    names = {"singular": singular, "plural": plural, "count": count, **where}
+    question = rng.choice(words["questions"]).format(**names)
     form = "none" if count == 0 else "one" if count == 1 else "many"
-    return question, words["answers"][form].format(singular=singular, plural=plural, count=count, plan=plan)
+    return question, words["answers"][form].format(**names)
+
+
+def more_of(facts: Facts, first: str, second: str) -> str:
+    """Which of two kinds the plan has more of, by their names in `Facts.counts`; 'same' when as many."""
+    if facts.counts[first] == facts.counts[second]:
+        return "same"
+    return first if facts.counts[first] > facts.counts[second] else second
+
+
+def phrase_compare(rng: random.Random, target: dict, more: str) -> tuple:
+    """'Are there more windows or doors in the plan?' 'There are more windows than doors in the plan.' The
+    two kinds are asked about in either order."""
+    words = VOCABULARY["compare_class_counts"]
+    kinds = [target["first"], target["second"]]
+    rng.shuffle(kinds)
+    plurals = {kind: class_name(rng, kind)[1] for kind in kinds}
+    plan = plan_name(rng)
+    names = {"first": plurals[kinds[0]], "second": plurals[kinds[1]], "plan": plan}
+    question = rng.choice(words["questions"]).format(**names)
+    if more == "same":
+        return question, words["answers"]["same"].format(**names)
+    fewer = kinds[1] if more == kinds[0] else kinds[0]
+    return question, words["answers"]["more"].format(more=plurals[more], fewer=plurals[fewer], plan=plan)
+
+
+def phrase_compare_places(rng: random.Random, family: str, kind: str, labels: list, names: list, more: str) -> tuple:
+    """'Are there more windows on the left facade or on the right facade of the plan?' 'There are more
+    windows on the left facade than on the right facade of the plan.' The two places, by their labels and
+    their names, are asked about in either order."""
+    words = VOCABULARY[family]
+    order = [0, 1]
+    rng.shuffle(order)
+    plural = class_name(rng, kind)[1]
+    plan = plan_name(rng)
+    asked = {"plural": plural, "first": names[order[0]], "second": names[order[1]], "plan": plan}
+    question = rng.choice(words["questions"]).format(**asked)
+    if more == "same":
+        return question, words["answers"]["same"].format(**asked)
+    at = labels.index(more)
+    return question, words["answers"]["more"].format(plural=plural, more=names[at], fewer=names[1 - at], plan=plan)
 
 
 #: Every family, in no order that matters.
@@ -107,26 +233,94 @@ FAMILIES = [
     Family(name="count_in_plan", category="counting",
            find_targets=lambda facts: [{"class": kind} for kind in VOCABULARY["count_in_plan"]["classes"]],
            compute_answer=lambda facts, target: facts.counts[target["class"]],
-           phrase=phrase_count_in_plan),
+           phrase=lambda rng, target, count: phrase_count(rng, "count_in_plan", target["class"],
+                                                          {"plan": plan_name(rng)}, count)),
+    # How many of a class lie clearly in a half or a quarter of the plan.
+    Family(name="count_in_region", category="counting",
+           find_targets=lambda facts: [{"class": kind, "row": row, "column": column}
+                                       for kind in VOCABULARY["count_in_region"]["classes"] for row, column in REGIONS],
+           compute_answer=lambda facts, target: count_in_region(facts, target["class"], target["row"], target["column"]),
+           phrase=lambda rng, target, count: phrase_count(
+               rng, "count_in_region", target["class"],
+               {"region": region_name(rng, target["row"], target["column"], plan_name(rng))}, count)),
+    # How many of a class are on a facade of the plan, by where they face.
+    Family(name="count_on_facade", category="counting",
+           find_targets=lambda facts: [{"class": kind, "facade": facade}
+                                       for kind in VOCABULARY["count_on_facade"]["classes"]
+                                       for facade in range(len(VOCABULARY["facades"]["sides"]))],
+           compute_answer=lambda facts, target: count_on_facade(facts, target["class"], target["facade"]),
+           phrase=lambda rng, target, count: phrase_count(
+               rng, "count_on_facade", target["class"],
+               {"facade": facade_name(rng, target["facade"], plan_name(rng))}, count)),
+    # How many rooms the plan has, balconies among them.
+    Family(name="count_rooms", category="counting",
+           find_targets=lambda facts: [{"class": "room"}],
+           compute_answer=lambda facts, target: facts.rooms,
+           phrase=lambda rng, target, count: phrase_count(rng, "count_rooms", "room", {"plan": plan_name(rng)}, count)),
+    # Which of two kinds the plan has more of; walls as the drawing shows them.
+    Family(name="compare_class_counts", category="counting",
+           find_targets=lambda facts: [{"first": first, "second": second}
+                                       for first, second in VOCABULARY["compare_class_counts"]["pairs"]],
+           compute_answer=lambda facts, target: more_of(facts, target["first"], target["second"]),
+           phrase=phrase_compare),
+    # On which of two facades there are more of a class, by where they face.
+    Family(name="compare_facade_class_counts", category="compare_counts",
+           find_targets=lambda facts: [{"class": kind, "first": first, "second": second}
+                                       for kind in VOCABULARY["compare_facade_class_counts"]["classes"]
+                                       for first, second in FACADE_PAIRS],
+           compute_answer=lambda facts, target: more_in(
+               [count_on_facade(facts, target["class"], target[at]) for at in ("first", "second")],
+               [VOCABULARY["facades"]["sides"][target[at]] for at in ("first", "second")]),
+           phrase=lambda rng, target, more: phrase_compare_places(
+               rng, "compare_facade_class_counts", target["class"],
+               [VOCABULARY["facades"]["sides"][target[at]] for at in ("first", "second")],
+               short_facade_names(rng, [target["first"], target["second"]]), more)),
+    # Which facade has the most of a class, by where they face.
+    Family(name="most_on_facade", category="compare_counts",
+           find_targets=lambda facts: [{"class": kind} for kind in VOCABULARY["most_on_facade"]["classes"]],
+           compute_answer=lambda facts, target: most_in(
+               [count_on_facade(facts, target["class"], facade) for facade in FACADES],
+               [VOCABULARY["facades"]["sides"][facade] for facade in FACADES]),
+           phrase=lambda rng, target, most: phrase_most(
+               rng, "most_on_facade", target["class"], [VOCABULARY["facades"]["sides"][facade] for facade in FACADES],
+               short_facade_names(rng, FACADES), most)),
+    # Which quarter of the plan has the most of a class; halves overlap, so they are left to comparisons.
+    Family(name="most_in_region", category="compare_counts",
+           find_targets=lambda facts: [{"class": kind} for kind in VOCABULARY["most_in_region"]["classes"]],
+           compute_answer=lambda facts, target: most_in(
+               [count_in_region(facts, target["class"], *quarter) for quarter in QUARTERS],
+               [region_label(*quarter) for quarter in QUARTERS]),
+           phrase=lambda rng, target, most: phrase_most(
+               rng, "most_in_region", target["class"], [region_label(*quarter) for quarter in QUARTERS],
+               short_region_names(rng, QUARTERS), most)),
+    # In which of two parts of the plan there are more of a class: opposite halves, or two quarters.
+    Family(name="compare_region_class_counts", category="compare_counts",
+           find_targets=lambda facts: [{"class": kind, "first": first, "second": second}
+                                       for kind in VOCABULARY["compare_region_class_counts"]["classes"]
+                                       for first, second in REGION_PAIRS],
+           compute_answer=lambda facts, target: more_in(
+               [count_in_region(facts, target["class"], *target[at]) for at in ("first", "second")],
+               [region_label(*target[at]) for at in ("first", "second")]),
+           phrase=lambda rng, target, more: phrase_compare_places(
+               rng, "compare_region_class_counts", target["class"],
+               [region_label(*target[at]) for at in ("first", "second")],
+               short_region_names(rng, [target["first"], target["second"]]), more)),
     # Whether there is one of a class in a half or a quarter of the plan, where it lies.
     Family(name="exists_in_region", category="existence",
            find_targets=lambda facts: [{"class": kind, "row": row, "column": column}
                                        for kind in VOCABULARY["exists_in_region"]["classes"] for row, column in REGIONS],
-           compute_answer=lambda facts, target: any(
-               entity.kind == target["class"] and in_region(entity, target["row"], target["column"])
-               for entity in facts.entities),
+           compute_answer=lambda facts, target: count_in_region(
+               facts, target["class"], target["row"], target["column"]) > 0,
            phrase=lambda rng, target, exists: phrase_exists(
                rng, "exists_in_region", target["class"],
-               {"region": region_name(rng, target["row"], target["column"], rng.choice(VOCABULARY["plans"]))}, exists)),
+               {"region": region_name(rng, target["row"], target["column"], plan_name(rng))}, exists)),
     # Whether there is one of a class on a facade of the plan, where it faces.
     Family(name="exists_on_facade", category="existence",
            find_targets=lambda facts: [{"class": kind, "facade": facade}
                                        for kind in VOCABULARY["exists_on_facade"]["classes"]
                                        for facade in range(len(VOCABULARY["facades"]["sides"]))],
-           compute_answer=lambda facts, target: any(
-               node["class"] == target["class"] and facade == target["facade"]
-               for node, facade in zip(facts.record["nodes"], facts.facades)),
+           compute_answer=lambda facts, target: count_on_facade(facts, target["class"], target["facade"]) > 0,
            phrase=lambda rng, target, exists: phrase_exists(
                rng, "exists_on_facade", target["class"],
-               {"facade": facade_name(rng, target["facade"], rng.choice(VOCABULARY["plans"]))}, exists)),
+               {"facade": facade_name(rng, target["facade"], plan_name(rng))}, exists)),
 ]
