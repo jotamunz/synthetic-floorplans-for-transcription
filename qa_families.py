@@ -34,14 +34,22 @@ CLASSES = {**config("vocabulary.json")["classes"],
 
 @dataclass(frozen=True)
 class Family:
-    """A kind of question, as three functions.
+    """A kind of question: what answering it takes, and three functions.
+
+    `operations` are what the answer computes, in order: `exist`, `count`, `compare`, `extreme`, `locate`
+    or `shape`, comparisons and extremes counting first. `frame` is the spatial filters it applies: `plan`
+    for the whole plan, `region` where something lies, `facade` where it faces, `direction` which way it
+    runs. `relations` is how many relations between entities the answer follows, `in`, `joined` or a room's
+    walls; filtering and counting follow none.
 
     `find_targets` lists every target a plan can be asked about, `compute_answer` works out the answer for
     one as a value, and `phrase` puts question and answer in words, the answer as a whole sentence. The
     value's type is the family's own, a number for one that counts, so that its two other functions agree
     on it between themselves."""
     name: str
-    category: str
+    operations: tuple
+    frame: tuple
+    relations: int
     find_targets: Callable[[Facts], list]
     compute_answer: Callable[[Facts, dict], Any]
     phrase: Callable[[random.Random, dict, Any], tuple]
@@ -395,18 +403,18 @@ def phrase_walls_meeting_facade(rng: random.Random, target: dict, count: int) ->
 #: Every family, in no order that matters.
 FAMILIES = [
     # How many corners the plan's outline has, where outside walls meet at an angle, outwards or inwards.
-    Family(name="count_outline_corners", category="relationship",
+    Family(name="count_outline_corners", operations=("count",), frame=("plan",), relations=1,
            find_targets=lambda facts: [{}],
            compute_answer=lambda facts, target: facts.outline_corners,
            phrase=phrase_outline_corners),
     # How many inside walls, as the drawing shows them, meet a facade: run into an outside wall facing that way.
-    Family(name="count_inside_walls_meeting_facade", category="relationship",
+    Family(name="count_inside_walls_meeting_facade", operations=("count",), frame=("facade",), relations=1,
            find_targets=lambda facts: [{"facade": facade} for facade in FACADES],
            compute_answer=lambda facts, target: sum(target["facade"] in facades
                                                     for facades in facts.walls_meeting_facades),
            phrase=phrase_walls_meeting_facade),
     # How many rooms have an opening of a class on a facade, by where the opening faces.
-    Family(name="count_rooms_with_class_on_facade", category="relationship",
+    Family(name="count_rooms_with_class_on_facade", operations=("count",), frame=("facade",), relations=1,
            find_targets=lambda facts: [{"class": kind, "facade": facade}
                                        for kind in VOCABULARY["count_rooms_with_class_on_facade"]["classes"]
                                        for facade in FACADES],
@@ -414,7 +422,7 @@ FAMILIES = [
            phrase=phrase_count_rooms_on_facade),
     # How many openings of a class a room has, the room named by what it holds: for now the room the
     # entrance opens into. Asked only of a plan with a single entrance.
-    Family(name="room_class_count", category="relationship",
+    Family(name="room_class_count", operations=("count",), frame=("plan",), relations=2,
            find_targets=lambda facts: [{"room": "entrance", "class": kind}
                                        for kind in VOCABULARY["room_class_count"]["classes"]]
            if facts.entrance is not None else [],
@@ -422,47 +430,47 @@ FAMILIES = [
            phrase=phrase_room_class_count),
     # Whether the wall the entrance stands in has an opening of a class too: the whole wall, as the drawing
     # shows it. Asked only of a plan with a single entrance.
-    Family(name="entrance_wall_has_class", category="relationship",
+    Family(name="entrance_wall_has_class", operations=("exist",), frame=("plan",), relations=2,
            find_targets=lambda facts: [{"class": kind} for kind in VOCABULARY["entrance_wall_has_class"]["classes"]]
            if facts.entrance is not None else [],
            compute_answer=lambda facts, target: entrance_wall_has(facts, target["class"]),
            phrase=phrase_entrance_wall_has),
     # How many walls of a class have an opening of a class, or have none: walls as the drawing shows them,
     # or wall segments as the record holds them, each with the classes of openings it is asked about.
-    Family(name="count_wall_with_class", category="relationship",
+    Family(name="count_wall_with_class", operations=("count",), frame=("plan",), relations=1,
            find_targets=lambda facts: [{"holder": holder, "class": kind, "has": has}
                                        for holder, kinds in VOCABULARY["count_wall_with_class"]["holders"].items()
                                        for kind in kinds for has in (True, False)],
            compute_answer=lambda facts, target: count_holders_with(facts, target["holder"], target["class"], target["has"]),
            phrase=lambda rng, target, count: phrase_count_holders_with(rng, target["holder"], target, count)),
     # How many rooms have an opening of a class, or have none.
-    Family(name="count_room_with_class", category="relationship",
+    Family(name="count_room_with_class", operations=("count",), frame=("plan",), relations=1,
            find_targets=lambda facts: [{"class": kind, "has": has}
                                        for kind in VOCABULARY["count_room_with_class"]["classes"] for has in (True, False)],
            compute_answer=lambda facts, target: count_holders_with(facts, "room", target["class"], target["has"]),
            phrase=lambda rng, target, count: phrase_count_holders_with(rng, "room", target, count)),
     # How the plan's outline is shaped: square, wide or tall. A plan whose shape is not evident, in between
     # square and elongated, has no target, so it is never asked.
-    Family(name="plan_shape", category="shape",
+    Family(name="plan_shape", operations=("shape",), frame=("plan",), relations=0,
            find_targets=lambda facts: [{}] if facts.shape else [],
            compute_answer=lambda facts, target: VOCABULARY["shapes"][facts.shape],
            phrase=phrase_plan_shape),
     # Where the plan's entrance is: the facade it faces and the part of the plan it lies in, which differ
     # for an entrance in a facade set back into the plan. Asked only of a plan with a single entrance.
-    Family(name="entrance_location", category="location",
+    Family(name="entrance_location", operations=("locate",), frame=("region", "facade"), relations=0,
            find_targets=lambda facts: [{"class": ENTRANCE}] if facts.entrance is not None else [],
            compute_answer=lambda facts, target: entrance_location(facts),
            phrase=phrase_entrance_location),
     # How many of a class the whole plan has: walls as the drawing shows them, or wall segments as the
     # record holds them.
-    Family(name="count_in_plan", category="counting",
+    Family(name="count_in_plan", operations=("count",), frame=("plan",), relations=0,
            find_targets=lambda facts: [{"class": kind} for kind in VOCABULARY["count_in_plan"]["classes"]],
            compute_answer=lambda facts, target: facts.counts[target["class"]],
            phrase=lambda rng, target, count: phrase_count(rng, "count_in_plan", target["class"],
                                                           {"plan": plan_name(rng)}, count)),
     # How many of a class run one way: walls as the drawing shows them, or wall segments as the record
     # holds them.
-    Family(name="count_by_direction", category="counting",
+    Family(name="count_by_direction", operations=("count",), frame=("plan", "direction"), relations=0,
            find_targets=lambda facts: [{"class": kind, "direction": direction}
                                        for kind in VOCABULARY["count_by_direction"]["classes"]
                                        for direction in range(len(VOCABULARY["directions"]))],
@@ -471,7 +479,7 @@ FAMILIES = [
                rng, "count_by_direction", target["class"],
                {"plan": plan_name(rng), "direction": VOCABULARY["directions"][target["direction"]]}, count)),
     # How many of a class lie clearly in a half or a quarter of the plan.
-    Family(name="count_in_region", category="counting",
+    Family(name="count_in_region", operations=("count",), frame=("region",), relations=0,
            find_targets=lambda facts: [{"class": kind, "row": row, "column": column}
                                        for kind in VOCABULARY["count_in_region"]["classes"] for row, column in REGIONS],
            compute_answer=lambda facts, target: count_in_region(facts, target["class"], target["row"], target["column"]),
@@ -479,7 +487,7 @@ FAMILIES = [
                rng, "count_in_region", target["class"],
                {"region": region_name(rng, target["row"], target["column"], plan_name(rng))}, count)),
     # How many of a class are on a facade of the plan, by where they face.
-    Family(name="count_on_facade", category="counting",
+    Family(name="count_on_facade", operations=("count",), frame=("facade",), relations=0,
            find_targets=lambda facts: [{"class": kind, "facade": facade}
                                        for kind in VOCABULARY["count_on_facade"]["classes"]
                                        for facade in range(len(VOCABULARY["facades"]["sides"]))],
@@ -488,18 +496,18 @@ FAMILIES = [
                rng, "count_on_facade", target["class"],
                {"facade": facade_name(rng, target["facade"], plan_name(rng))}, count)),
     # How many rooms the plan has, balconies among them.
-    Family(name="count_rooms", category="counting",
+    Family(name="count_rooms", operations=("count",), frame=("plan",), relations=0,
            find_targets=lambda facts: [{"class": "room"}],
            compute_answer=lambda facts, target: facts.rooms,
            phrase=lambda rng, target, count: phrase_count(rng, "count_rooms", "room", {"plan": plan_name(rng)}, count)),
     # Which of two kinds the plan has more of; walls as the drawing shows them.
-    Family(name="compare_class_counts", category="compare_counts",
+    Family(name="compare_class_counts", operations=("count", "compare"), frame=("plan",), relations=0,
            find_targets=lambda facts: [{"first": first, "second": second}
                                        for first, second in VOCABULARY["compare_class_counts"]["pairs"]],
            compute_answer=lambda facts, target: more_of(facts, target["first"], target["second"]),
            phrase=phrase_compare),
     # Which of two classes a half or a quarter of the plan has more of, counting what lies clearly in it.
-    Family(name="compare_class_counts_in_region", category="compare_counts",
+    Family(name="compare_class_counts_in_region", operations=("count", "compare"), frame=("region",), relations=0,
            find_targets=lambda facts: [{"first": first, "second": second, "row": row, "column": column}
                                        for first, second in VOCABULARY["compare_class_counts_in_region"]["pairs"]
                                        for row, column in REGIONS],
@@ -511,7 +519,7 @@ FAMILIES = [
                lambda: {"region": region_name(rng, target["row"], target["column"], plan_name(rng))})),
     # How many more of one kind the plan has than of another: negative when it has fewer. Each pair is
     # asked both ways round, as the answer depends on which kind comes first.
-    Family(name="compare_class_counts_difference", category="compare_counts",
+    Family(name="compare_class_counts_difference", operations=("count", "compare"), frame=("plan",), relations=0,
            find_targets=lambda facts: [{"first": first, "second": second}
                                        for pair in VOCABULARY["compare_class_counts_difference"]["pairs"]
                                        for first, second in (pair, pair[::-1])],
@@ -519,7 +527,7 @@ FAMILIES = [
            phrase=phrase_difference),
     # Which way more of a class run, horizontal or vertical: walls as the drawing shows them, or wall
     # segments as the record holds them.
-    Family(name="compare_direction_counts", category="compare_counts",
+    Family(name="compare_direction_counts", operations=("count", "compare"), frame=("plan", "direction"), relations=0,
            find_targets=lambda facts: [{"class": kind} for kind in VOCABULARY["compare_direction_counts"]["classes"]],
            compute_answer=lambda facts, target: more_in(
                [facts.count_by_direction(target["class"], direction) for direction in (0, 1)],
@@ -528,7 +536,7 @@ FAMILIES = [
                rng, "compare_direction_counts", target["class"], VOCABULARY["directions"],
                VOCABULARY["directions"], more)),
     # On which of two facades there are more of a class, by where they face.
-    Family(name="compare_facade_class_counts", category="compare_counts",
+    Family(name="compare_facade_class_counts", operations=("count", "compare"), frame=("facade",), relations=0,
            find_targets=lambda facts: [{"class": kind, "first": first, "second": second}
                                        for kind in VOCABULARY["compare_facade_class_counts"]["classes"]
                                        for first, second in FACADE_PAIRS],
@@ -540,7 +548,7 @@ FAMILIES = [
                [VOCABULARY["facades"]["sides"][target[at]] for at in ("first", "second")],
                short_facade_names(rng, [target["first"], target["second"]]), more)),
     # Which facade has the most of a class, by where they face.
-    Family(name="most_on_facade", category="compare_counts",
+    Family(name="most_on_facade", operations=("count", "extreme"), frame=("facade",), relations=0,
            find_targets=lambda facts: [{"class": kind} for kind in VOCABULARY["most_on_facade"]["classes"]],
            compute_answer=lambda facts, target: extreme_in(
                [count_on_facade(facts, target["class"], facade) for facade in FACADES],
@@ -549,7 +557,7 @@ FAMILIES = [
                rng, "most_on_facade", target["class"], [VOCABULARY["facades"]["sides"][facade] for facade in FACADES],
                short_facade_names(rng, FACADES), most)),
     # Which quarter of the plan has the most of a class; halves overlap, so they are left to comparisons.
-    Family(name="most_in_region", category="compare_counts",
+    Family(name="most_in_region", operations=("count", "extreme"), frame=("region",), relations=0,
            find_targets=lambda facts: [{"class": kind} for kind in VOCABULARY["most_in_region"]["classes"]],
            compute_answer=lambda facts, target: extreme_in(
                [count_in_region(facts, target["class"], *quarter) for quarter in QUARTERS],
@@ -558,7 +566,7 @@ FAMILIES = [
                rng, "most_in_region", target["class"], [region_label(*quarter) for quarter in QUARTERS],
                short_region_names(rng, QUARTERS), most)),
     # Which facade has the fewest of a class, by where they face.
-    Family(name="fewest_on_facade", category="compare_counts",
+    Family(name="fewest_on_facade", operations=("count", "extreme"), frame=("facade",), relations=0,
            find_targets=lambda facts: [{"class": kind} for kind in VOCABULARY["fewest_on_facade"]["classes"]],
            compute_answer=lambda facts, target: extreme_in(
                [count_on_facade(facts, target["class"], facade) for facade in FACADES],
@@ -567,7 +575,7 @@ FAMILIES = [
                rng, "fewest_on_facade", target["class"], [VOCABULARY["facades"]["sides"][facade] for facade in FACADES],
                short_facade_names(rng, FACADES), fewest)),
     # Which quarter of the plan has the fewest of a class.
-    Family(name="fewest_in_region", category="compare_counts",
+    Family(name="fewest_in_region", operations=("count", "extreme"), frame=("region",), relations=0,
            find_targets=lambda facts: [{"class": kind} for kind in VOCABULARY["fewest_in_region"]["classes"]],
            compute_answer=lambda facts, target: extreme_in(
                [count_in_region(facts, target["class"], *quarter) for quarter in QUARTERS],
@@ -576,7 +584,8 @@ FAMILIES = [
                rng, "fewest_in_region", target["class"], [region_label(*quarter) for quarter in QUARTERS],
                short_region_names(rng, QUARTERS), fewest)),
     # Which quarter of the plan has the most of a class running one way.
-    Family(name="most_in_region_by_direction", category="compare_counts",
+    Family(name="most_in_region_by_direction", operations=("count", "extreme"),
+           frame=("region", "direction"), relations=0,
            find_targets=lambda facts: [{"class": kind, "direction": direction}
                                        for kind in VOCABULARY["most_in_region_by_direction"]["classes"]
                                        for direction in range(len(VOCABULARY["directions"]))],
@@ -587,7 +596,8 @@ FAMILIES = [
                rng, "most_in_region_by_direction", target["class"], [region_label(*quarter) for quarter in QUARTERS],
                short_region_names(rng, QUARTERS), most, target["direction"])),
     # Which quarter of the plan has the fewest of a class running one way.
-    Family(name="fewest_in_region_by_direction", category="compare_counts",
+    Family(name="fewest_in_region_by_direction", operations=("count", "extreme"),
+           frame=("region", "direction"), relations=0,
            find_targets=lambda facts: [{"class": kind, "direction": direction}
                                        for kind in VOCABULARY["fewest_in_region_by_direction"]["classes"]
                                        for direction in range(len(VOCABULARY["directions"]))],
@@ -598,7 +608,7 @@ FAMILIES = [
                rng, "fewest_in_region_by_direction", target["class"], [region_label(*quarter) for quarter in QUARTERS],
                short_region_names(rng, QUARTERS), fewest, target["direction"])),
     # In which of two parts of the plan there are more of a class: opposite halves, or two quarters.
-    Family(name="compare_region_class_counts", category="compare_counts",
+    Family(name="compare_region_class_counts", operations=("count", "compare"), frame=("region",), relations=0,
            find_targets=lambda facts: [{"class": kind, "first": first, "second": second}
                                        for kind in VOCABULARY["compare_region_class_counts"]["classes"]
                                        for first, second in REGION_PAIRS],
@@ -610,7 +620,7 @@ FAMILIES = [
                [region_label(*target[at]) for at in ("first", "second")],
                short_region_names(rng, [target["first"], target["second"]]), more)),
     # Whether there is one of a class in a half or a quarter of the plan, where it lies.
-    Family(name="exists_in_region", category="existence",
+    Family(name="exists_in_region", operations=("exist",), frame=("region",), relations=0,
            find_targets=lambda facts: [{"class": kind, "row": row, "column": column}
                                        for kind in VOCABULARY["exists_in_region"]["classes"] for row, column in REGIONS],
            compute_answer=lambda facts, target: count_in_region(
@@ -619,7 +629,7 @@ FAMILIES = [
                rng, "exists_in_region", target["class"],
                {"region": region_name(rng, target["row"], target["column"], plan_name(rng))}, exists)),
     # Whether there is one of a class on a facade of the plan, where it faces.
-    Family(name="exists_on_facade", category="existence",
+    Family(name="exists_on_facade", operations=("exist",), frame=("facade",), relations=0,
            find_targets=lambda facts: [{"class": kind, "facade": facade}
                                        for kind in VOCABULARY["exists_on_facade"]["classes"]
                                        for facade in range(len(VOCABULARY["facades"]["sides"]))],
