@@ -194,20 +194,22 @@ def more_of(facts: Facts, first: str, second: str) -> str:
     return first if facts.counts[first] > facts.counts[second] else second
 
 
-def phrase_compare(rng: random.Random, target: dict, more: str) -> tuple:
+def phrase_compare(rng: random.Random, target: dict, more: str, family: str = "compare_class_counts",
+                   place: Callable[[], dict] = None) -> tuple:
     """'Are there more windows or doors in the plan?' 'There are more windows than doors in the plan.' The
-    two kinds are asked about in either order."""
-    words = VOCABULARY["compare_class_counts"]
+    two kinds are asked about in either order. `place` names where they are compared, drawn after the
+    kinds' names: the plan, unless a family names a part of it."""
+    words = VOCABULARY[family]
     kinds = [target["first"], target["second"]]
     rng.shuffle(kinds)
     plurals = {kind: class_name(rng, kind)[1] for kind in kinds}
-    plan = plan_name(rng)
-    names = {"first": plurals[kinds[0]], "second": plurals[kinds[1]], "plan": plan}
+    where = place() if place else {"plan": plan_name(rng)}
+    names = {"first": plurals[kinds[0]], "second": plurals[kinds[1]], **where}
     question = rng.choice(words["questions"]).format(**names)
     if more == "same":
         return question, words["answers"]["same"].format(**names)
     fewer = kinds[1] if more == kinds[0] else kinds[0]
-    return question, words["answers"]["more"].format(more=plurals[more], fewer=plurals[fewer], plan=plan)
+    return question, words["answers"]["more"].format(more=plurals[more], fewer=plurals[fewer], **where)
 
 
 def phrase_compare_places(rng: random.Random, family: str, kind: str, labels: list, names: list, more: str) -> tuple:
@@ -460,6 +462,17 @@ FAMILIES = [
                                        for first, second in VOCABULARY["compare_class_counts"]["pairs"]],
            compute_answer=lambda facts, target: more_of(facts, target["first"], target["second"]),
            phrase=phrase_compare),
+    # Which of two classes a half or a quarter of the plan has more of, counting what lies clearly in it.
+    Family(name="compare_class_counts_in_region", category="compare_counts",
+           find_targets=lambda facts: [{"first": first, "second": second, "row": row, "column": column}
+                                       for first, second in VOCABULARY["compare_class_counts_in_region"]["pairs"]
+                                       for row, column in REGIONS],
+           compute_answer=lambda facts, target: more_in(
+               [count_in_region(facts, target[at], target["row"], target["column"]) for at in ("first", "second")],
+               [target["first"], target["second"]]),
+           phrase=lambda rng, target, more: phrase_compare(
+               rng, target, more, "compare_class_counts_in_region",
+               lambda: {"region": region_name(rng, target["row"], target["column"], plan_name(rng))})),
     # How many more of one kind the plan has than of another: negative when it has fewer. Each pair is
     # asked both ways round, as the answer depends on which kind comes first.
     Family(name="compare_class_counts_difference", category="compare_counts",

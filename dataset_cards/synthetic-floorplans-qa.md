@@ -168,6 +168,7 @@ targets name them.
 | family | asks | targets | raw answers |
 |---|---|---|---|
 | `compare_class_counts` | Are there more windows or doors in the plan? | window–door, inside wall–outside wall, window–outside wall, door–inside wall | the class there are more of, `window`, `door`, `inside wall` or `outside wall`; `same` |
+| `compare_class_counts_in_region` | Are there more windows or doors in the top left quarter of the plan? | window–door × 4 halves and 4 quarters | `window`, `door`, `same` |
 | `compare_class_counts_difference` | How many more windows than doors does the plan have? | the same four pairs, each asked both ways round | a whole number, the first class's count less the second's: positive when there are more, negative when fewer, `0` when as many |
 | `compare_direction_counts` | Are there more horizontal or vertical doors in the plan? | outside wall, inside wall, door, window | `horizontal`, `vertical`, `same` |
 | `compare_facade_class_counts` | Are there more windows on the left facade or on the top facade of the plan? | window × the 6 pairs of facades | the facade with more, one of the two asked; `same` |

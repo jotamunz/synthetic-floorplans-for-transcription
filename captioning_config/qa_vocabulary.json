@@ -316,5 +316,17 @@
       "one": "Only 1 {room} {has} on {facade}.",
       "many": "{count} {rooms} {having} on {facade}."
     }
+  },
+  "compare_class_counts_in_region": {
+    "pairs": [["window", "door"]],
+    "questions": [
+      "Are there more {first} or {second} in {region}?",
+      "Does {region} have more {first} or more {second}?",
+      "Which are there more of in {region}, {first} or {second}?"
+    ],
+    "answers": {
+      "more": "There are more {more} than {fewer} in {region}.",
+      "same": "There are as many {first} as {second} in {region}."
+    }
   }
 }
