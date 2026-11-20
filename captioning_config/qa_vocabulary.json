@@ -147,5 +147,16 @@
       "shared": "{places} of the {plan} share the most {plural}, as many in each.",
       "none": "There are no {plural} in any quarter of the {plan}."
     }
+  },
+  "entrance_location": {
+    "questions": [
+      "Where is the {singular} of the {plan}?",
+      "Where is the {singular} located in the {plan}?",
+      "Where can the {singular} of the {plan} be found?"
+    ],
+    "answers": {
+      "region": "The {singular} is on {facade} and lies in {region}.",
+      "middle": "The {singular} is on {facade} and lies near the middle of the {plan}."
+    }
   }
 }

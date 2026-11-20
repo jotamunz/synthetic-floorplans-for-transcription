@@ -18,7 +18,7 @@ from itertools import combinations
 from typing import Any, Callable
 
 from captioning_utils import config
-from plan_facts import Entity, Facts
+from plan_facts import ENTRANCE, Entity, Facts
 
 #: Per family, its questions, the sentences of its answers and what it asks about; and what the plan is called.
 VOCABULARY = config("qa_vocabulary.json")
@@ -226,8 +226,39 @@ def phrase_compare_places(rng: random.Random, family: str, kind: str, labels: li
     return question, words["answers"]["more"].format(plural=plural, more=names[at], fewer=names[1 - at], plan=plan)
 
 
+def entrance_location(facts: Facts) -> str:
+    """Where the entrance is, both ways: the facade it faces, then the part of the plan it lies in, as
+    'bottom top left'; a part of 'middle' when it lies clearly in neither half on either axis."""
+    entity = next(entity for entity in facts.entities if entity.kind == ENTRANCE)
+    side = VOCABULARY["facades"]["sides"][facts.entrance]
+    return f"{side} {region_label(entity.row, entity.column) or 'middle'}"
+
+
+def phrase_entrance_location(rng: random.Random, target: dict, location: str) -> tuple:
+    """'Where is the front door of the layout?' 'The front door is on the bottom facade and lies in the top
+    left quarter of the layout.' The facade and the region are read back from the answer's value, its first
+    word and the rest."""
+    words = VOCABULARY["entrance_location"]
+    side, region = location.split(" ", 1)
+    singular = class_name(rng, ENTRANCE)[0]
+    plan = plan_name(rng)
+    facade = short_facade_names(rng, [VOCABULARY["facades"]["sides"].index(side)])[0]
+    question = rng.choice(words["questions"]).format(singular=singular, plan=plan)
+    if region == "middle":
+        return question, words["answers"]["middle"].format(singular=singular, facade=facade, plan=plan)
+    row, column = next((row, column) for row, column in REGIONS if region_label(row, column) == region)
+    return question, words["answers"]["region"].format(singular=singular, facade=facade, plan=plan,
+                                                       region=region_name(rng, row, column, plan))
+
+
 #: Every family, in no order that matters.
 FAMILIES = [
+    # Where the plan's entrance is: the facade it faces and the part of the plan it lies in, which differ
+    # for an entrance in a facade set back into the plan. Asked only of a plan with a single entrance.
+    Family(name="entrance_location", category="location",
+           find_targets=lambda facts: [{"class": ENTRANCE}] if facts.entrance is not None else [],
+           compute_answer=lambda facts, target: entrance_location(facts),
+           phrase=phrase_entrance_location),
     # How many of a class the whole plan has: walls as the drawing shows them, or wall segments as the
     # record holds them.
     Family(name="count_in_plan", category="counting",
