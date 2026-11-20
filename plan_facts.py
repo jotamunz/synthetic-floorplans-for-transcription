@@ -1,7 +1,7 @@
 """The facts a plan's record implies, beyond what it lists: which way each node runs, where it lies and the
 facade it is on, how many walls the drawing shows and how many pieces the record holds, how the plan is
-shaped and which way its entrance faces. Every set that describes a plan, its captions and its questions, says these facts in words, and takes them from here so
-that all of them mean the same by them.
+shaped and which way its entrance faces. Every set that describes a plan, its captions and its questions,
+says these facts in words, and takes them from here so that all of them mean the same by them.
 
 The facts are numbers, each the index of its words in the vocabularies:
 
@@ -16,11 +16,13 @@ smaller.
 
 A wall is a straight wall as the drawing shows it; a wall segment is a piece of one as the record holds
 it, ended wherever another wall meets it. The record's classes name its pieces, so a node of class
-'outside wall' is an outside wall segment, but `counts` tells the two apart.
+'outside wall' is an outside wall segment. `entities` holds the record's nodes, its segments among them,
+`walls` the walls the drawing shows, and `counts` counts both.
 
     facts = Facts(record)
     facts.counts["outside wall"]            # 16 walls, as the drawing shows them
     facts.counts["outside wall segment"]    # 23 pieces, as the record holds them
+    facts.walls[3].direction    # 1, vertical, a whole wall
     facts.entities[12].row      # 1, the top
     facts.entrance              # 1, facing the bottom
     facts.facades[12]           # 2, on the left facade; None for a node in no facade
@@ -53,8 +55,9 @@ FACADE = ("outside wall", "outside door", "window")
 
 @dataclass(frozen=True)
 class Entity:
-    """A node of the record, with the way it runs and where it lies. Its kind is its class as the record
-    names it, so a wall's is that of the segment it is."""
+    """A node of the record, or a wall as the drawing shows it, with the way it runs and where it lies. Its
+    kind is its class as the record names it: a node of class 'outside wall' is a segment, an entity of
+    `Facts.walls` of that kind the whole wall."""
     kind: str
     direction: int
     row: int
@@ -73,19 +76,23 @@ def side(start: float, end: float, low: float, high: float) -> int:
     return 0
 
 
-def count_walls(record: dict, kind: str) -> int:
-    """How many walls of a class a plan shows. The record ends a wall wherever another meets it, so that
-    walls are joined where they share an end; a wall joins the segments of a class that carry on along
-    the same line from where one ends, as the drawing shows them, one wall."""
+def join_walls(record: dict, kind: str) -> list:
+    """The walls of a class as the drawing shows them, each as its two ends. The record ends a wall wherever
+    another meets it, so that walls are joined where they share an end; a wall joins the segments of a
+    class that carry on along the same line from where one ends, as the drawing shows them, one wall."""
     pieces = sorted((y0 == y1, y0 if y0 == y1 else x0, min(x0, x1) if y0 == y1 else min(y0, y1),
                      max(x0, x1) if y0 == y1 else max(y0, y1))
                     for node in record["nodes"] if node["class"] == kind for (x0, y0), (x1, y1) in [node["points"]])
-    walls = 0
-    for at, (horizontal, line, start, _) in enumerate(pieces):
-        # A segment starts a wall unless the one before it on the same line ends where it starts.
+    walls = []
+    for at, (horizontal, line, start, end) in enumerate(pieces):
+        # A segment carries on the wall before it if the segment before it on the same line ends where it starts.
         before = pieces[at - 1] if at else None
-        walls += not (before and before[0] == horizontal and before[1] == line and before[3] == start)
-    return walls
+        if before and before[0] == horizontal and before[1] == line and before[3] == start:
+            walls[-1][3] = end
+        else:
+            walls.append([horizontal, line, start, end])
+    return [[[start, line], [end, line]] if horizontal else [[line, start], [line, end]]
+            for horizontal, line, start, end in walls]
 
 
 class Facts:
@@ -105,17 +112,22 @@ class Facts:
         """The lowest and highest x and y of the plan's outside walls."""
         return self.outline.min(axis=0), self.outline.max(axis=0)
 
+    def entity(self, kind: str, points: list) -> Entity:
+        """A stretch of the plan, with the way it runs and where it lies. One that is tilted, as a predicted
+        node can be, runs the way it spans further."""
+        low, high = self.bounds
+        (x0, y0), (x1, y1) = points
+        return Entity(kind, int(abs(y1 - y0) > abs(x1 - x0)), side(y0, y1, low[1], high[1]), side(x0, x1, low[0], high[0]))
+
     @cached_property
     def entities(self) -> list:
-        """Every node, in the record's order. A node that is tilted, as a predicted one can be, runs the
-        way it spans further."""
-        low, high = self.bounds
-        entities = []
-        for node in self.record["nodes"]:
-            (x0, y0), (x1, y1) = node["points"]
-            entities.append(Entity(node["class"], int(abs(y1 - y0) > abs(x1 - x0)), side(y0, y1, low[1], high[1]),
-                                   side(x0, x1, low[0], high[0])))
-        return entities
+        """Every node, in the record's order; a wall's is a wall segment."""
+        return [self.entity(node["class"], node["points"]) for node in self.record["nodes"]]
+
+    @cached_property
+    def walls(self) -> list:
+        """Every wall as the drawing shows it, outside walls first, each of them along its whole length."""
+        return [self.entity(kind, points) for kind in WALLS for points in join_walls(self.record, kind)]
 
     @cached_property
     def counts(self) -> Counter:
@@ -125,8 +137,16 @@ class Facts:
         counts = Counter(node["class"] for node in self.record["nodes"])
         for kind in WALLS:
             counts[f"{kind} segment"] = counts[kind]
-            counts[kind] = count_walls(self.record, kind)
+            counts[kind] = sum(wall.kind == kind for wall in self.walls)
         return counts
+
+    def count_by_direction(self, kind: str, direction: int) -> int:
+        """How many of a kind run one way, 0 horizontal or 1 vertical, by its name in `counts`: walls as
+        the drawing shows them, anything else, wall segments among them, as the record holds them."""
+        if kind in WALLS:
+            return sum(wall.kind == kind and wall.direction == direction for wall in self.walls)
+        node_class = kind.removesuffix(" segment")
+        return sum(entity.kind == node_class and entity.direction == direction for entity in self.entities)
 
     @cached_property
     def rooms(self) -> int:

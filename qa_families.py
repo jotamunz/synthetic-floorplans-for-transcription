@@ -130,12 +130,13 @@ def more_in(counts: list, labels: list) -> str:
     return labels[0] if counts[0] > counts[1] else labels[1]
 
 
-def most_in(counts: list, labels: list) -> str:
-    """The labels of the places with the most of a count, joined by ', ' when several share it: 'left',
-    'top, left'; 'none' when every place has none."""
-    if max(counts) == 0:
+def extreme_in(counts: list, labels: list, fewest: bool = False) -> str:
+    """The labels of the places with the most of a count, or the fewest, joined by ', ' when several share
+    it: 'left', 'top, left'; for the most, 'none' when every place has none."""
+    if not fewest and max(counts) == 0:
         return "none"
-    return ", ".join(label for count, label in zip(counts, labels) if count == max(counts))
+    extreme = min(counts) if fewest else max(counts)
+    return ", ".join(label for count, label in zip(counts, labels) if count == extreme)
 
 
 def listed(names: list) -> str:
@@ -143,18 +144,18 @@ def listed(names: list) -> str:
     return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
 
 
-def phrase_most(rng: random.Random, family: str, kind: str, labels: list, names: list, most: str) -> tuple:
+def phrase_extreme(rng: random.Random, family: str, kind: str, labels: list, names: list, extreme: str) -> tuple:
     """'Which facade of the plan has the most windows?' 'The left facade of the plan has the most windows.'
-    `labels` and `names` are every place the question is about, in the same order; several places sharing
-    the most are all named."""
+    The same for the fewest. `labels` and `names` are every place the question is about, in the same order;
+    several places sharing the most are all named, and all of them are said to have as many."""
     words = VOCABULARY[family]
     plural = class_name(rng, kind)[1]
     plan = plan_name(rng)
     question = rng.choice(words["questions"]).format(plural=plural, plan=plan)
-    if most == "none":
+    if extreme == "none":
         return question, words["answers"]["none"].format(plural=plural, plan=plan)
-    winners = [names[labels.index(label)] for label in most.split(", ")]
-    form = "one" if len(winners) == 1 else "shared"
+    winners = [names[labels.index(label)] for label in extreme.split(", ")]
+    form = "one" if len(winners) == 1 else "all" if len(winners) == len(labels) else "shared"
     answer = words["answers"][form].format(places=listed(winners), plural=plural, plan=plan)
     return question, answer[0].upper() + answer[1:]
 
@@ -226,6 +227,20 @@ def phrase_compare_places(rng: random.Random, family: str, kind: str, labels: li
     return question, words["answers"]["more"].format(plural=plural, more=names[at], fewer=names[1 - at], plan=plan)
 
 
+def phrase_difference(rng: random.Random, target: dict, difference: int) -> tuple:
+    """'How many more windows than doors does the plan have?' 'The plan has 2 more windows than doors.', or
+    fewer, or as many. The difference is the first kind's count less the second's, so its sign says which."""
+    words = VOCABULARY["compare_class_counts_difference"]
+    first_singular, first = class_name(rng, target["first"])
+    second = class_name(rng, target["second"])[1]
+    plan = plan_name(rng)
+    question = rng.choice(words["questions"]).format(first=first, second=second, plan=plan)
+    form = "same" if difference == 0 else "more" if difference > 0 else "fewer"
+    # '1 more window than doors', '2 more windows than doors'.
+    named = first_singular if abs(difference) == 1 else first
+    return question, words["answers"][form].format(count=abs(difference), first=named, second=second, plan=plan)
+
+
 def entrance_location(facts: Facts) -> str:
     """Where the entrance is, both ways: the facade it faces, then the part of the plan it lies in, as
     'bottom top left'; a part of 'middle' when it lies clearly in neither half on either axis."""
@@ -266,6 +281,16 @@ FAMILIES = [
            compute_answer=lambda facts, target: facts.counts[target["class"]],
            phrase=lambda rng, target, count: phrase_count(rng, "count_in_plan", target["class"],
                                                           {"plan": plan_name(rng)}, count)),
+    # How many of a class run one way: walls as the drawing shows them, or wall segments as the record
+    # holds them.
+    Family(name="count_by_direction", category="counting",
+           find_targets=lambda facts: [{"class": kind, "direction": direction}
+                                       for kind in VOCABULARY["count_by_direction"]["classes"]
+                                       for direction in range(len(VOCABULARY["directions"]))],
+           compute_answer=lambda facts, target: facts.count_by_direction(target["class"], target["direction"]),
+           phrase=lambda rng, target, count: phrase_count(
+               rng, "count_by_direction", target["class"],
+               {"plan": plan_name(rng), "direction": VOCABULARY["directions"][target["direction"]]}, count)),
     # How many of a class lie clearly in a half or a quarter of the plan.
     Family(name="count_in_region", category="counting",
            find_targets=lambda facts: [{"class": kind, "row": row, "column": column}
@@ -289,11 +314,29 @@ FAMILIES = [
            compute_answer=lambda facts, target: facts.rooms,
            phrase=lambda rng, target, count: phrase_count(rng, "count_rooms", "room", {"plan": plan_name(rng)}, count)),
     # Which of two kinds the plan has more of; walls as the drawing shows them.
-    Family(name="compare_class_counts", category="counting",
+    Family(name="compare_class_counts", category="compare_counts",
            find_targets=lambda facts: [{"first": first, "second": second}
                                        for first, second in VOCABULARY["compare_class_counts"]["pairs"]],
            compute_answer=lambda facts, target: more_of(facts, target["first"], target["second"]),
            phrase=phrase_compare),
+    # How many more of one kind the plan has than of another: negative when it has fewer. Each pair is
+    # asked both ways round, as the answer depends on which kind comes first.
+    Family(name="compare_class_counts_difference", category="compare_counts",
+           find_targets=lambda facts: [{"first": first, "second": second}
+                                       for pair in VOCABULARY["compare_class_counts_difference"]["pairs"]
+                                       for first, second in (pair, pair[::-1])],
+           compute_answer=lambda facts, target: facts.counts[target["first"]] - facts.counts[target["second"]],
+           phrase=phrase_difference),
+    # Which way more of a class run, horizontal or vertical: walls as the drawing shows them, or wall
+    # segments as the record holds them.
+    Family(name="compare_direction_counts", category="compare_counts",
+           find_targets=lambda facts: [{"class": kind} for kind in VOCABULARY["compare_direction_counts"]["classes"]],
+           compute_answer=lambda facts, target: more_in(
+               [facts.count_by_direction(target["class"], direction) for direction in (0, 1)],
+               VOCABULARY["directions"]),
+           phrase=lambda rng, target, more: phrase_compare_places(
+               rng, "compare_direction_counts", target["class"], VOCABULARY["directions"],
+               VOCABULARY["directions"], more)),
     # On which of two facades there are more of a class, by where they face.
     Family(name="compare_facade_class_counts", category="compare_counts",
            find_targets=lambda facts: [{"class": kind, "first": first, "second": second}
@@ -309,21 +352,39 @@ FAMILIES = [
     # Which facade has the most of a class, by where they face.
     Family(name="most_on_facade", category="compare_counts",
            find_targets=lambda facts: [{"class": kind} for kind in VOCABULARY["most_on_facade"]["classes"]],
-           compute_answer=lambda facts, target: most_in(
+           compute_answer=lambda facts, target: extreme_in(
                [count_on_facade(facts, target["class"], facade) for facade in FACADES],
                [VOCABULARY["facades"]["sides"][facade] for facade in FACADES]),
-           phrase=lambda rng, target, most: phrase_most(
+           phrase=lambda rng, target, most: phrase_extreme(
                rng, "most_on_facade", target["class"], [VOCABULARY["facades"]["sides"][facade] for facade in FACADES],
                short_facade_names(rng, FACADES), most)),
     # Which quarter of the plan has the most of a class; halves overlap, so they are left to comparisons.
     Family(name="most_in_region", category="compare_counts",
            find_targets=lambda facts: [{"class": kind} for kind in VOCABULARY["most_in_region"]["classes"]],
-           compute_answer=lambda facts, target: most_in(
+           compute_answer=lambda facts, target: extreme_in(
                [count_in_region(facts, target["class"], *quarter) for quarter in QUARTERS],
                [region_label(*quarter) for quarter in QUARTERS]),
-           phrase=lambda rng, target, most: phrase_most(
+           phrase=lambda rng, target, most: phrase_extreme(
                rng, "most_in_region", target["class"], [region_label(*quarter) for quarter in QUARTERS],
                short_region_names(rng, QUARTERS), most)),
+    # Which facade has the fewest of a class, by where they face.
+    Family(name="fewest_on_facade", category="compare_counts",
+           find_targets=lambda facts: [{"class": kind} for kind in VOCABULARY["fewest_on_facade"]["classes"]],
+           compute_answer=lambda facts, target: extreme_in(
+               [count_on_facade(facts, target["class"], facade) for facade in FACADES],
+               [VOCABULARY["facades"]["sides"][facade] for facade in FACADES], fewest=True),
+           phrase=lambda rng, target, fewest: phrase_extreme(
+               rng, "fewest_on_facade", target["class"], [VOCABULARY["facades"]["sides"][facade] for facade in FACADES],
+               short_facade_names(rng, FACADES), fewest)),
+    # Which quarter of the plan has the fewest of a class.
+    Family(name="fewest_in_region", category="compare_counts",
+           find_targets=lambda facts: [{"class": kind} for kind in VOCABULARY["fewest_in_region"]["classes"]],
+           compute_answer=lambda facts, target: extreme_in(
+               [count_in_region(facts, target["class"], *quarter) for quarter in QUARTERS],
+               [region_label(*quarter) for quarter in QUARTERS], fewest=True),
+           phrase=lambda rng, target, fewest: phrase_extreme(
+               rng, "fewest_in_region", target["class"], [region_label(*quarter) for quarter in QUARTERS],
+               short_region_names(rng, QUARTERS), fewest)),
     # In which of two parts of the plan there are more of a class: opposite halves, or two quarters.
     Family(name="compare_region_class_counts", category="compare_counts",
            find_targets=lambda facts: [{"class": kind, "first": first, "second": second}

@@ -1,5 +1,6 @@
 {
   "plans": ["floor plan", "floorplan", "plan", "layout", "apartment layout"],
+  "directions": ["horizontal", "vertical"],
   "rows": ["", "top", "bottom"],
   "columns": ["", "left", "right"],
   "regions": {
@@ -77,6 +78,19 @@
       "many": "There are {count} {plural} on {facade}."
     }
   },
+  "count_by_direction": {
+    "classes": ["outside wall", "inside wall", "outside wall segment", "inside wall segment", "door", "window"],
+    "questions": [
+      "How many {direction} {plural} are there in the {plan}?",
+      "How many {direction} {plural} does the {plan} have?",
+      "Count the {direction} {plural} in the {plan}."
+    ],
+    "answers": {
+      "none": "There are no {direction} {plural} in the {plan}.",
+      "one": "There is 1 {direction} {singular} in the {plan}.",
+      "many": "There are {count} {direction} {plural} in the {plan}."
+    }
+  },
   "count_rooms": {
     "questions": [
       "How many {plural} are there in the {plan}?",
@@ -133,6 +147,7 @@
     "answers": {
       "one": "{places} of the {plan} has the most {plural}.",
       "shared": "{places} of the {plan} share the most {plural}, as many on each.",
+      "all": "Every facade of the {plan} has the same number of {plural}.",
       "none": "There are no {plural} on any facade of the {plan}."
     }
   },
@@ -145,6 +160,7 @@
     "answers": {
       "one": "{places} of the {plan} has the most {plural}.",
       "shared": "{places} of the {plan} share the most {plural}, as many in each.",
+      "all": "Every quarter of the {plan} has the same number of {plural}.",
       "none": "There are no {plural} in any quarter of the {plan}."
     }
   },
@@ -157,6 +173,55 @@
     "answers": {
       "region": "The {singular} is on {facade} and lies in {region}.",
       "middle": "The {singular} is on {facade} and lies near the middle of the {plan}."
+    }
+  },
+  "compare_class_counts_difference": {
+    "pairs": [["window", "door"], ["inside wall", "outside wall"], ["window", "outside wall"], ["door", "inside wall"]],
+    "questions": [
+      "How many more {first} than {second} does the {plan} have?",
+      "How many more {first} than {second} are there in the {plan}?",
+      "By how many do the {first} outnumber the {second} in the {plan}?"
+    ],
+    "answers": {
+      "more": "The {plan} has {count} more {first} than {second}.",
+      "fewer": "The {plan} has {count} fewer {first} than {second}.",
+      "same": "The {plan} has as many {first} as {second}."
+    }
+  },
+  "compare_direction_counts": {
+    "classes": ["outside wall", "inside wall", "door", "window"],
+    "questions": [
+      "Are there more {first} or {second} {plural} in the {plan}?",
+      "Does the {plan} have more {first} or more {second} {plural}?",
+      "Which are there more of in the {plan}, {first} or {second} {plural}?"
+    ],
+    "answers": {
+      "more": "There are more {more} {plural} than {fewer} ones in the {plan}.",
+      "same": "There are as many {first} {plural} as {second} ones in the {plan}."
+    }
+  },
+  "fewest_on_facade": {
+    "classes": ["window"],
+    "questions": [
+      "Which facade of the {plan} has the fewest {plural}?",
+      "On which facade of the {plan} are there the fewest {plural}?"
+    ],
+    "answers": {
+      "one": "{places} of the {plan} has the fewest {plural}.",
+      "shared": "{places} of the {plan} share the fewest {plural}, as many on each.",
+      "all": "Every facade of the {plan} has the same number of {plural}."
+    }
+  },
+  "fewest_in_region": {
+    "classes": ["door", "window"],
+    "questions": [
+      "Which quarter of the {plan} has the fewest {plural}?",
+      "In which quarter of the {plan} are there the fewest {plural}?"
+    ],
+    "answers": {
+      "one": "{places} of the {plan} has the fewest {plural}.",
+      "shared": "{places} of the {plan} share the fewest {plural}, as many in each.",
+      "all": "Every quarter of the {plan} has the same number of {plural}."
     }
   }
 }
