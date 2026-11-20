@@ -1,6 +1,7 @@
 {
   "plans": ["floor plan", "floorplan", "plan", "layout", "apartment layout"],
   "directions": ["horizontal", "vertical"],
+  "shapes": ["", "square", "wide", "tall"],
   "rows": ["", "top", "bottom"],
   "columns": ["", "left", "right"],
   "regions": {
@@ -222,6 +223,18 @@
       "one": "{places} of the {plan} has the fewest {plural}.",
       "shared": "{places} of the {plan} share the fewest {plural}, as many in each.",
       "all": "Every quarter of the {plan} has the same number of {plural}."
+    }
+  },
+  "plan_shape": {
+    "questions": [
+      "What shape is the {plan}?",
+      "Is the {plan} wide, tall or roughly square?",
+      "How is the outline of the {plan} proportioned?"
+    ],
+    "answers": {
+      "square": "The {plan} is roughly square.",
+      "wide": "The {plan} is wider than it is tall.",
+      "tall": "The {plan} is taller than it is wide."
     }
   }
 }

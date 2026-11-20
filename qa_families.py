@@ -266,8 +266,21 @@ def phrase_entrance_location(rng: random.Random, target: dict, location: str) ->
                                                        region=region_name(rng, row, column, plan))
 
 
+def phrase_plan_shape(rng: random.Random, target: dict, shape: str) -> tuple:
+    """'What shape is the layout?' 'The layout is wider than it is tall.'"""
+    words = VOCABULARY["plan_shape"]
+    plan = plan_name(rng)
+    return rng.choice(words["questions"]).format(plan=plan), words["answers"][shape].format(plan=plan)
+
+
 #: Every family, in no order that matters.
 FAMILIES = [
+    # How the plan's outline is shaped: square, wide or tall. A plan whose shape is not evident, in between
+    # square and elongated, has no target, so it is never asked.
+    Family(name="plan_shape", category="shape",
+           find_targets=lambda facts: [{}] if facts.shape else [],
+           compute_answer=lambda facts, target: VOCABULARY["shapes"][facts.shape],
+           phrase=phrase_plan_shape),
     # Where the plan's entrance is: the facade it faces and the part of the plan it lies in, which differ
     # for an entrance in a facade set back into the plan. Asked only of a plan with a single entrance.
     Family(name="entrance_location", category="location",
