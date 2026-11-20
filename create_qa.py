@@ -1,7 +1,7 @@
 """The QA set of a split, in the conversation format of LLaVA and stored as a Hugging Face dataset: per plan
 its id, its image (an `Image` feature, the PNG inside the row), its record, one conversation of
 `QUESTIONS` questions about the plan, each answered in a sentence, and the same questions again with each
-one's category and its answer as a value.
+one's category, its family and its answer as a value.
 
 The questions are drawn from the families of `qa_families.py`, every question a plan can be asked by any
 of them, picked at random from the plan's seed. Only the first question shows the image, by `<image>`, as
@@ -26,13 +26,13 @@ QUESTIONS = 5
 
 FEATURES = Features({"id": Value("string"), "image": ImageFeature(), "record": RECORD_FEATURE,
                      "conversations": List({"from": Value("string"), "value": Value("string")}),
-                     "questions": List({"category": Value("string"), "question": Value("string"),
-                                        "answer": Value("string")})})
+                     "questions": List({"category": Value("string"), "family": Value("string"),
+                                        "question": Value("string"), "answer": Value("string")})})
 SCHEMA = FEATURES.arrow_schema
 
 
 def columns(record: dict) -> dict:
-    """The plan's conversation, and beside it each question with its category and its answer's value."""
+    """The plan's conversation, and beside it each question with its category, its family and its answer's value."""
     rng = random.Random(record["seed"])
     facts = Facts(record)
     candidates = [(family, target) for family in FAMILIES for target in family.find_targets(facts)]
@@ -42,7 +42,8 @@ def columns(record: dict) -> dict:
         question, answer = family.phrase(rng, target, value)
         turns += [{"from": "human", "value": f"{IMAGE_TOKEN}\n{question}" if not turns else question},
                   {"from": "gpt", "value": answer}]
-        questions.append({"category": family.category, "question": question, "answer": str(value)})
+        questions.append({"category": family.category, "family": family.name, "question": question,
+                          "answer": str(value)})
     return {"conversations": turns, "questions": questions}
 
 

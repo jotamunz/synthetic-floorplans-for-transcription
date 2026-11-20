@@ -1,0 +1,241 @@
+---
+pretty_name: Synthetic Floor Plans QA
+license: cc-by-4.0
+language:
+  - en
+size_categories:
+  - 100K<n<1M
+task_categories:
+  - visual-question-answering
+  - image-text-to-text
+tags:
+  - floor-plans
+  - architecture
+  - question-answering
+  - synthetic
+  - llava
+configs:
+  - config_name: default
+    data_files:
+      - split: train
+        path: data/train-*
+      - split: validation
+        path: data/val-*
+      - split: test
+        path: data/test-*
+---
+
+# Synthetic Floor Plans QA
+
+Generated floor plan drawings, each with a multi-turn conversation of questions about the plan and their
+answers in whole sentences: what it holds, how many, where, and how the counts compare. Beside the
+conversation, every question is kept again with its category, its family and its answer as a plain value, so that a
+model's answers can be scored without parsing sentences. The set follows the conversation format of
+LLaVA.
+
+The plans are fresh ones from the generator of
+[synthetic-floorplans-for-transcription](https://huggingface.co/datasets/benikm91/synthetic-floorplans-for-transcription).
+The same plans are captioned as a whole in
+[synthetic-floorplans-captioning](https://huggingface.co/datasets/jotamunz/synthetic-floorplans-captioning).
+
+## Intended use
+
+Instruction tuning and evaluation of a vision-language model on floor plans. The questions are asked of
+the drawing: the model sees the image only, and every answer can be read from it. The answers are worked
+out from the plans' **true records**, so they are ground truth.
+
+The questions are about the plan as a whole, its parts and its kinds of elements, never about single
+labelled nodes or the relationships between them.
+
+## Usage
+
+```python
+from datasets import load_dataset
+
+plans = load_dataset("jotamunz/synthetic-floorplans-qa", split="train")
+plans[3]["conversations"]  # five questions and their answers, in sentences
+plans[3]["questions"]      # the same questions, each with its category, family and answer's value
+```
+
+## Data format
+
+| field | type | description |
+|---|---|---|
+| `id` | string | The plan's seed, padded to 7 digits. |
+| `image` | Image | A 512 × 512 grayscale PNG, black on white, drawn from the record. |
+| `record` | struct | The plan's whole record, its nodes and relationships, as in its companion sets. |
+| `conversations` | list of {`from`, `value`} | Five questions, each followed by its answer in a sentence. |
+| `questions` | list of {`category`, `family`, `question`, `answer`} | The same questions, in the same order, each with its category, its family and its answer's raw value. |
+
+An illustrative row (its words are drawn at random, so a built row reads differently):
+
+```json
+{"id": "4004854",
+ "image": "<512 × 512 PNG>",
+ "record": {"nodes": ["…"], "relationships": ["…"]},
+ "conversations": [
+   {"from": "human", "value": "<image>\nWhere is the front door of the layout?"},
+   {"from": "gpt", "value": "The front door is on the bottom facade and lies in the top left quarter of the layout."},
+   {"from": "human", "value": "How many rooms does the floor plan have?"},
+   {"from": "gpt", "value": "There are 8 rooms in the floor plan."},
+   {"from": "human", "value": "Is there a window on the facade of the plan facing the right?"},
+   {"from": "gpt", "value": "Yes, there is a window on the facade of the plan facing the right."}],
+ "questions": [
+   {"category": "location", "family": "entrance_location", "question": "Where is the front door of the layout?", "answer": "bottom top left"},
+   {"category": "counting", "family": "count_rooms", "question": "How many rooms does the floor plan have?", "answer": "8"},
+   {"category": "existence", "family": "exists_on_facade", "question": "Is there a window on the facade of the plan facing the right?", "answer": "True"}]}
+```
+
+`questions[i]` belongs to the `i`-th question of `conversations`, its `question` the same text without
+`<image>`. Its `family` is one of those [below](#question-families) and its `category` the one the family
+belongs to. Its `answer` is the value the sentence was written from: a whole number in digits, `True` or
+`False`, or one of the words listed for its family [below](#question-families).
+
+## Conversations
+
+Each plan gets a conversation of 5 questions. Every question a plan can be asked, by every family and
+about every target the family has, is a candidate, and 5 of them are picked at random, none twice. A
+family that does not apply to a plan has no candidates there, such as the shape of a plan that is neither
+clearly square nor clearly elongated. The picks and all word choices come from a random generator seeded
+by the plan, so a plan always gets the same conversation.
+
+`<image>` opens the first question only, followed by a new line, and later questions leave it out, as
+LLaVA does. Every answer is a whole sentence, naming what the question asked about the same way the
+question did.
+
+## Terms
+
+The questions share a few terms, each with one meaning across the set.
+
+- **Classes.** Walls (outside and inside), doors, windows and the entrance, the plan's one outside door.
+  Each is named with synonyms, such as "outside wall", "exterior wall" and "perimeter wall", or "entrance"
+  and "front door"; the plan is "floor plan", "layout", "plan" and so on.
+- **Walls and wall segments.** A *wall* is a straight wall as the drawing shows it. A *wall segment* is a
+  piece of one as the record holds it, ended wherever another wall meets it, so one wall can be several
+  segments. Questions about walls count walls; questions about wall segments count segments.
+- **Rooms.** Every room but the living room is entered through a door of its own, so a plan has one room
+  more than it has doors. Balconies are rooms.
+- **Direction.** A wall, door or window is horizontal or vertical, the way it runs.
+- **Regions: where something lies.** The plan's halves (top, bottom, left, right) and quarters (top left,
+  top right, bottom left, bottom right), measured on the box around its outside walls. Around the middle
+  lies a central band reaching 10% of the plan's size to each side, along each axis, and a node lies in a
+  half only if all of it is past the band. So a door crossing the middle is in neither the left nor the
+  right half, and the counts of two opposite halves can add up to less than the plan's count.
+- **Facades: where something faces.** A window, the entrance or an outside wall is on the facade it faces,
+  the side of the plan where the outside is: top, bottom, left or right. Where a node lies and which way
+  it faces are two different facts: an entrance in a facade set back into the plan can lie in the plan's
+  top half and face the bottom.
+- **Shape.** Measured on the box around the outside walls: *square* when one side is at most 1.1 times
+  the other, *wide* or *tall* when it is at least 1.5 times. Plans in between have no evident shape and are
+  never asked about it.
+
+## Question families
+
+A family is one kind of question. Its targets are what it can be asked about, such as each class it
+counts and each region it counts them in. Every answer below is a raw value as `questions` holds it.
+
+The raw values use fixed words: the facades `top`, `bottom`, `left`, `right`; the halves `top`, `bottom`,
+`left`, `right`; the quarters `top left`, `top right`, `bottom left`, `bottom right`; the classes as the
+targets name them.
+
+### Existence
+
+| family | asks | targets | raw answers |
+|---|---|---|---|
+| `exists_in_region` | Is there a window in the top half of the plan? | door, window, entrance × 4 halves and 4 quarters | `True`, `False` |
+| `exists_on_facade` | Does the left facade of the layout have a window? | window, entrance × 4 facades | `True`, `False` |
+
+### Counting
+
+| family | asks | targets | raw answers |
+|---|---|---|---|
+| `count_in_plan` | How many interior walls does the layout have? | outside wall, inside wall, outside wall segment, inside wall segment, door, window | a whole number, `0` or more |
+| `count_by_direction` | How many vertical doors are there in the plan? | the same six × horizontal, vertical | a whole number, `0` or more |
+| `count_in_region` | How many doors are there in the bottom left quarter of the floor plan? | door, window × 4 halves and 4 quarters | a whole number, `0` or more |
+| `count_on_facade` | How many windows does the top facade of the plan have? | window × 4 facades | a whole number, `0` or more |
+| `count_rooms` | How many rooms are there in the layout? | the plan | a whole number, `1` or more |
+
+### Compare counts
+
+| family | asks | targets | raw answers |
+|---|---|---|---|
+| `compare_class_counts` | Are there more windows or doors in the plan? | window–door, inside wall–outside wall, window–outside wall, door–inside wall | the class there are more of, `window`, `door`, `inside wall` or `outside wall`; `same` |
+| `compare_class_counts_difference` | How many more windows than doors does the plan have? | the same four pairs, each asked both ways round | a whole number, the first class's count less the second's: positive when there are more, negative when fewer, `0` when as many |
+| `compare_direction_counts` | Are there more horizontal or vertical doors in the plan? | outside wall, inside wall, door, window | `horizontal`, `vertical`, `same` |
+| `compare_facade_class_counts` | Are there more windows on the left facade or on the top facade of the plan? | window × the 6 pairs of facades | the facade with more, one of the two asked; `same` |
+| `compare_region_class_counts` | Are there more doors in the top half or in the bottom half of the plan? | door, window × top–bottom, left–right and the 6 pairs of quarters | the region with more, one of the two asked; `same` |
+| `most_on_facade` | Which facade of the plan has the most windows? | window | the facade with the most; several, joined by `, ` in the order top, bottom, left, right, when they share it (`top, left`); `none` when no facade has any |
+| `most_in_region` | Which quarter of the plan has the most doors? | door, window; quarters only, as halves overlap | the quarter with the most; several, joined by `, ` in the order top left, top right, bottom left, bottom right, when they share it; `none` when no quarter has any |
+| `fewest_on_facade` | Which facade of the plan has the fewest windows? | window | the facade with the fewest; several, joined by `, ` as above, when they share it |
+| `fewest_in_region` | Which quarter of the plan has the fewest doors? | door, window | the quarter with the fewest; several, joined by `, ` as above, when they share it |
+
+The two places of a comparison, and the two classes of `compare_class_counts`, are asked about in either
+order; the raw answer names the one with more whatever the order. When every place shares the most or the
+fewest, the raw answer lists all four and the sentence says that every facade or quarter has the same
+number. A fewest answer can be a place with none.
+
+### Location
+
+| family | asks | targets | raw answers |
+|---|---|---|---|
+| `entrance_location` | Where is the front door of the layout? | the entrance, in a plan with exactly one | the facade it faces, then the region it lies in, separated by a space: `bottom top left`, `left left`, `top middle`. The region is a quarter, a half when it lies clearly on one axis only, or `middle` when it lies on neither |
+
+The answer gives both facts on purpose: "The front door is on the bottom facade and lies in the top left
+quarter of the layout." The facade is always its first word.
+
+### Shape
+
+| family | asks | targets | raw answers |
+|---|---|---|---|
+| `plan_shape` | What shape is the layout? | the plan, when its shape is evident | `square`, `wide`, `tall` |
+
+## Statistics
+
+To be added: how often each family and category is asked, and how its raw answers are distributed.
+
+## Splits
+
+| split | plans | seeds | files |
+|---|---|---|---|
+| train | 200,000 | 3,000,000 – 3,199,999 | `data/train-0000k-of-00004.parquet` |
+| validation | 5,000 | 4,000,000 – 4,004,999 | `data/val-00000-of-00001.parquet` |
+| test | 5,000 | 5,000,000 – 5,004,999 | `data/test-00000-of-00001.parquet` |
+
+A plan's `id` is its seed. The seeds are apart from those of
+[synthetic-floorplans-for-transcription](https://huggingface.co/datasets/benikm91/synthetic-floorplans-for-transcription),
+so a model trained on that dataset has not seen these plans.
+
+## Limitations
+
+- The questions are picked uniformly from all candidates, so families with many targets are asked more
+  often, and answers are not balanced: a yes or no family can lean to one answer, and comparisons of
+  quarters often end in `same`.
+- Regions are coarse, and a node near the middle of the plan is in no half or quarter on that axis.
+- Rooms are counted from doors, which holds for every generated plan but not for plans in general.
+- The plans are generated, and all their walls are horizontal or vertical.
+
+## Regenerating
+
+The set is built with the `instruction-tuning` branch of
+[synthetic-floorplans-for-transcription](https://github.com/jotamunz/synthetic-floorplans-for-transcription/tree/instruction-tuning):
+the plans from their seeds and drawn, then the conversations. A seed always gives the same plan. The
+families are in `qa_families.py`, the facts they are worked out from in `plan_facts.py`, and their words
+in `captioning_config/qa_vocabulary.json`.
+
+```bash
+uv run create_synthetic_records.py --output-dir ./plans --split val --first-seed 4000000 --count 5000
+uv run create_synthetic_records.py --output-dir ./plans --split test --first-seed 5000000 --count 5000
+for part in 0 1 2 3; do
+    uv run create_synthetic_records.py --output-dir ./plans --split "train-0$part" --first-seed $((3000000 + part * 50000)) --count 50000
+done
+for split in val test train-00 train-01 train-02 train-03; do
+    uv run draw_records.py --dataset-dir ./plans --split "$split"
+done
+for split in train val test; do
+    uv run create_qa.py --dataset-dir ./plans --split "$split" --output-dir ./qa
+done
+```
+
+## License
+
+CC BY 4.0, as synthetic-floorplans-for-transcription.
