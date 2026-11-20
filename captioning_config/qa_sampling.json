@@ -1,0 +1,32 @@
+{
+  "family_weights": {
+    "count_outline_corners": 1,
+    "count_inside_walls_meeting_facade": 1,
+    "count_rooms_with_class_on_facade": 1,
+    "room_class_count": 1,
+    "entrance_wall_has_class": 1,
+    "count_wall_with_class": 1,
+    "count_room_with_class": 1,
+    "plan_shape": 1,
+    "entrance_location": 1,
+    "count_in_plan": 1,
+    "count_by_direction": 1,
+    "count_in_region": 1,
+    "count_on_facade": 1,
+    "count_rooms": 1,
+    "compare_class_counts": 1,
+    "compare_class_counts_in_region": 1,
+    "compare_class_counts_difference": 1,
+    "compare_direction_counts": 1,
+    "compare_facade_class_counts": 1,
+    "most_on_facade": 1,
+    "most_in_region": 1,
+    "fewest_on_facade": 1,
+    "fewest_in_region": 1,
+    "most_in_region_by_direction": 1,
+    "fewest_in_region_by_direction": 1,
+    "compare_region_class_counts": 1,
+    "exists_in_region": 1,
+    "exists_on_facade": 1
+  }
+}

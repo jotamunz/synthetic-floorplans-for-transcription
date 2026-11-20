@@ -54,7 +54,7 @@ another, never about single labelled nodes: an element is named by what it is, s
 from datasets import load_dataset
 
 plans = load_dataset("jotamunz/synthetic-floorplans-qa", split="train")
-plans[3]["conversations"]  # five questions and their answers, in sentences
+plans[3]["conversations"]  # ten questions and their answers, in sentences
 plans[3]["questions"]      # the same questions, each with its family, tags and answer's value
 ```
 
@@ -65,7 +65,7 @@ plans[3]["questions"]      # the same questions, each with its family, tags and 
 | `id` | string | The plan's seed, padded to 7 digits. |
 | `image` | Image | A 512 × 512 grayscale PNG, black on white, drawn from the record. |
 | `record` | struct | The plan's whole record, its nodes and relationships, as in its companion sets. |
-| `conversations` | list of {`from`, `value`} | Five questions, each followed by its answer in a sentence. |
+| `conversations` | list of {`from`, `value`} | Ten questions, each followed by its answer in a sentence. |
 | `questions` | list of {`family`, `operations`, `frame`, `relations`, `question`, `answer`} | The same questions, in the same order, each with its family, what answering it takes ([below](#what-a-question-takes)) and its answer's raw value. |
 
 An illustrative row (its words are drawn at random, so a built row reads differently):
@@ -94,11 +94,26 @@ An illustrative row (its words are drawn at random, so a built row reads differe
 
 ## Conversations
 
-Each plan gets a conversation of 5 questions. Every question a plan can be asked, by every family and
-about every target the family has, is a candidate, and 5 of them are picked at random, none twice. A
-family that does not apply to a plan has no candidates there, such as the shape of a plan that is neither
-clearly square nor clearly elongated. The picks and all word choices come from a random generator seeded
-by the plan, so a plan always gets the same conversation.
+Each plan gets a conversation of 10 questions, each from a different family. A question is picked in two
+steps:
+
+1. **A family**, at random by its weight among the families the plan can be asked and has not been asked
+   yet. Every family weighs the same, so a family with many targets, such as `exists_in_region`, is asked
+   as often as one with a single target, such as `plan_shape`. A family that does not apply to a plan has
+   no targets there and is never picked for it, such as the shape of a plan that is neither clearly square
+   nor clearly elongated, so no question is ever asked without an answer.
+2. **A target** of it, every target alike, except in the families whose answers lean one way within a
+   plan, which balance them: `exists_in_region`, `exists_on_facade`, `count_in_region`, `count_on_facade`,
+   `count_inside_walls_meeting_facade`, `count_rooms_with_class_on_facade`,
+   `compare_class_counts_in_region`, `compare_facade_class_counts` and `compare_region_class_counts`.
+   These pick what they ask about first, such as the class, every one alike; then group the answers the
+   plan gives to the remaining targets, such as each facade or region, and make every group as likely as
+   any other, counts grouped as `0` to `4` and `5+`. So when one facade of a plan has no windows and three
+   have some, the facade without is asked as often as the other three together, and the entrance, which
+   faces one facade of four, is asked about its own facade half the time.
+
+The picks and all word choices come from a random generator seeded by the plan, so a plan always gets the
+same conversation.
 
 `<image>` opens the first question only, followed by a new line, and later questions leave it out, as
 LLaVA does. Every answer is a whole sentence, naming what the question asked about the same way the
@@ -279,9 +294,9 @@ so a model trained on that dataset has not seen these plans.
 
 ## Limitations
 
-- The questions are picked uniformly from all candidates, so families with many targets are asked more
-  often, and answers are not balanced: a yes or no family can lean to one answer, and comparisons of
-  quarters often end in `same`.
+- Answers are balanced only within a plan, among the targets a family asks about there. A family with a
+  single target per class, such as `count_in_plan` or `plan_shape`, is not balanced at all, and an answer
+  rare across plans stays rare.
 - Regions are coarse, and a node near the middle of the plan is in no half or quarter on that axis.
 - Rooms are counted from doors, which holds for every generated plan but not for plans in general.
 - The plans are generated, and all their walls are horizontal or vertical.
