@@ -278,7 +278,8 @@ top left quarter of the layout." The facade is always the raw answer's first wor
 
 ## Statistics
 
-To be added: how often each family, operation, frame and number of relations is asked, and how its raw answers are distributed.
+To be added: how often each family, operation, frame and number of relations is asked, and how its raw
+answers are distributed. A build counts them in its `metadata.json`.
 
 ## Splits
 
@@ -318,9 +319,7 @@ done
 for split in val test train-00 train-01 train-02 train-03; do
     uv run draw_records.py --dataset-dir ./plans --split "$split"
 done
-for split in train val test; do
-    uv run create_qa.py --dataset-dir ./plans --split "$split" --output-dir ./qa
-done
+./build_qa.sh ./plans ./qa
 ```
 
 ## License

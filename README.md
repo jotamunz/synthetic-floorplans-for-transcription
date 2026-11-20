@@ -1,6 +1,6 @@
 # synthetic-floorplans-for-transcription
 
-This repo generates synthetic floor plans and builds four datasets from them:
+This repo generates synthetic floor plans and builds five datasets from them:
 
 | dataset | what a row holds | used for |
 |---|---|---|
@@ -8,6 +8,7 @@ This repo generates synthetic floor plans and builds four datasets from them:
 | [Captioning](#captioning) | a drawing and a caption of the whole plan | aligning a vision encoder with a language model |
 | [Node captioning](#node-captioning) | a drawing, its record and captions of single nodes | aligning a record decoder's node embeddings with a language model |
 | [Relationship captioning](#relationship-captioning) | a drawing, its record and captions of single relationships | aligning a record decoder's relationship embeddings with a language model |
+| [QA](#qa) | a drawing, its record and questions about the plan with their answers | instruction tuning and evaluating a model on floor plans |
 
 Every plan is generated from its seed, so a seed always gives the same plan, record and drawing. A
 record lists the plan's walls, doors and windows, which walls are joined and which wall each opening
@@ -127,3 +128,28 @@ uv run create_relationship_captioning.py --dataset-dir ./predicted --split val -
 
 Their questions and words are in `captioning_config/entity_vocabulary.json`, and the node captioning
 set's class names in `captioning_config/vocabulary.json`, shared with image captioning.
+
+### QA
+
+The same plans, each with its true record, a conversation of ten questions about the plan, answered in
+sentences, and the same questions again with their family, what answering them takes (operations, frame
+and how many relations they follow) and their answers as plain values. The questions come from 28
+families, from counting windows on a facade to whether the wall with the entrance has a window, and are
+asked of the drawing alone. See [its card](dataset_cards/synthetic-floorplans-qa.md).
+
+> How many rooms have at least one window on the left facade of the plan? → 2 rooms have at least one
+> window on the left facade of the plan.
+
+```
+./build_qa.sh ./synthetic ./qa
+```
+
+or a split at a time:
+
+```
+uv run create_qa.py --dataset-dir ./synthetic --split val --output-dir ./qa
+```
+
+The families are in `qa_families.py`, the facts they are answered from in `plan_facts.py`, their words in
+`captioning_config/qa_vocabulary.json`, and how often each is picked in `captioning_config/qa_sampling.json`.
+`describe_qa.py`, the build's last step, counts what a build holds in `qa/metadata.json`.
