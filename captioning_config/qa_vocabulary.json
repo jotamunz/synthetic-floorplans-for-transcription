@@ -210,7 +210,8 @@
     "answers": {
       "one": "{places} of the {plan} has the fewest {plural}.",
       "shared": "{places} of the {plan} share the fewest {plural}, as many on each.",
-      "all": "Every facade of the {plan} has the same number of {plural}."
+      "all": "Every facade of the {plan} has the same number of {plural}.",
+      "none": "There are no {plural} on any facade of the {plan}."
     }
   },
   "fewest_in_region": {
@@ -222,7 +223,8 @@
     "answers": {
       "one": "{places} of the {plan} has the fewest {plural}.",
       "shared": "{places} of the {plan} share the fewest {plural}, as many in each.",
-      "all": "Every quarter of the {plan} has the same number of {plural}."
+      "all": "Every quarter of the {plan} has the same number of {plural}.",
+      "none": "There are no {plural} in any quarter of the {plan}."
     }
   },
   "plan_shape": {
@@ -351,7 +353,8 @@
     "answers": {
       "one": "{places} of the {plan} has the fewest {plural}.",
       "shared": "{places} of the {plan} share the fewest {plural}, as many in each.",
-      "all": "Every quarter of the {plan} has the same number of {plural}."
+      "all": "Every quarter of the {plan} has the same number of {plural}.",
+      "none": "There are no {plural} in any quarter of the {plan}."
     }
   },
   "count_outline_corners": {

@@ -228,16 +228,22 @@ wall as the front door?" follows the entrance to its wall and that wall to its w
 | `compare_facade_class_counts` | Are there more windows on the left facade or on the top facade of the plan? | window × the 6 pairs of facades | the facade with more, one of the two asked; `same` |
 | `compare_region_class_counts` | Are there more doors in the top half or in the bottom half of the plan? | door, window × top–bottom, left–right and the 6 pairs of quarters | the region with more, one of the two asked; `same` |
 | `most_on_facade` | Which facade of the plan has the most windows? | window | the facade with the most; several, joined by `, ` in the order top, bottom, left, right, when they share it (`top, left`); `none` when no facade has any |
-| `fewest_on_facade` | Which facade of the plan has the fewest windows? | window | the facade with the fewest; several, joined by `, ` as above, when they share it |
+| `fewest_on_facade` | Which facade of the plan has the fewest windows? | window | the facade with the fewest; several, joined by `, ` as above, when they share it; `none` when no facade has any |
 | `most_in_region` | Which quarter of the plan has the most doors? | door, window; quarters only, as halves overlap | the quarter with the most; several, joined by `, ` in the order top left, top right, bottom left, bottom right, when they share it; `none` when no quarter has any |
-| `fewest_in_region` | Which quarter of the plan has the fewest doors? | door, window | the quarter with the fewest; several, joined by `, ` as above, when they share it |
+| `fewest_in_region` | Which quarter of the plan has the fewest doors? | door, window | the quarter with the fewest; several, joined by `, ` as above, when they share it; `none` when no quarter has any |
 | `most_in_region_by_direction` | Which quarter of the plan has the most vertical windows? | door, window × horizontal, vertical | as `most_in_region` |
 | `fewest_in_region_by_direction` | Which quarter of the plan has the fewest horizontal doors? | door, window × horizontal, vertical | as `fewest_in_region` |
 
 The two places of a comparison, and the two classes of `compare_class_counts`, are asked about in either
 order; the raw answer names the one with more whatever the order. When every place shares the most or the
 fewest, the raw answer lists all four and the sentence says that every facade or quarter has the same
-number. A fewest answer can be a place with none.
+number. A fewest answer can be a place with none, so long as another place has some; when no place has
+any, most and fewest both answer `none`.
+
+The comparisons and extremes above that count in halves or quarters are not asked when every place they count has none of the class only because what the plan has of it lies in
+the central band beside those places: the drawing would show it there while the answer says there is none.
+So `none`, and `same` for two places with none, mean that the plan has none of the class there or nearby,
+not even in the band. The existence and counting questions about regions are asked as they are.
 
 ### Location and shape
 

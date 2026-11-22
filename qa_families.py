@@ -90,6 +90,22 @@ def in_region(entity: Entity, row: int, column: int) -> bool:
     return (not row or entity.row == row) and (not column or entity.column == column)
 
 
+def near_region(entity: Entity, row: int, column: int) -> bool:
+    """Whether a node lies in a part of the plan or in the central band beside it, where the drawing may
+    show it in that part though it is not clearly in it."""
+    return (not row or entity.row in (row, 0)) and (not column or entity.column in (column, 0))
+
+
+def told_apart(facts: Facts, kinds: tuple, places: list, direction: int | None = None) -> bool:
+    """Whether a question counting classes in parts of the plan has an answer the drawing shows: some of
+    them lie clearly in one of the parts, or none lie near any. When all that lie near are in the central
+    band, every part counts none of them though the drawing shows them there, so it is not asked."""
+    found = [entity for entity in facts.entities
+             if entity.kind in kinds and (direction is None or entity.direction == direction)]
+    return (any(in_region(entity, *place) for entity in found for place in places)
+            or not any(near_region(entity, *place) for entity in found for place in places))
+
+
 def region_name(rng: random.Random, row: int, column: int, plan: str) -> str:
     """'the top half of the floor plan', 'the bottom left quarter of the layout' …"""
     rows, columns, regions = VOCABULARY["rows"], VOCABULARY["columns"], VOCABULARY["regions"]
@@ -155,8 +171,8 @@ def more_in(counts: list, labels: list) -> str:
 
 def extreme_in(counts: list, labels: list, fewest: bool = False) -> str:
     """The labels of the places with the most of a count, or the fewest, joined by ', ' when several share
-    it: 'left', 'top, left'; for the most, 'none' when every place has none."""
-    if not fewest and max(counts) == 0:
+    it: 'left', 'top, left'; 'none' when every place has none."""
+    if max(counts) == 0:
         return "none"
     extreme = min(counts) if fewest else max(counts)
     return ", ".join(label for count, label in zip(counts, labels) if count == extreme)
@@ -528,7 +544,8 @@ FAMILIES = [
            balance=("first", "second"),
            find_targets=lambda facts: [{"first": first, "second": second, "row": row, "column": column}
                                        for first, second in VOCABULARY["compare_class_counts_in_region"]["pairs"]
-                                       for row, column in REGIONS],
+                                       for row, column in REGIONS
+                                       if told_apart(facts, (first, second), [(row, column)])],
            compute_answer=lambda facts, target: more_in(
                [count_in_region(facts, target[at], target["row"], target["column"]) for at in ("first", "second")],
                [target["first"], target["second"]]),
@@ -577,7 +594,8 @@ FAMILIES = [
                short_facade_names(rng, FACADES), most)),
     # Which quarter of the plan has the most of a class; halves overlap, so they are left to comparisons.
     Family(name="most_in_region", operations=("count", "extreme"), frame=("region",), relations=0,
-           find_targets=lambda facts: [{"class": kind} for kind in VOCABULARY["most_in_region"]["classes"]],
+           find_targets=lambda facts: [{"class": kind} for kind in VOCABULARY["most_in_region"]["classes"]
+                                       if told_apart(facts, (kind,), QUARTERS)],
            compute_answer=lambda facts, target: extreme_in(
                [count_in_region(facts, target["class"], *quarter) for quarter in QUARTERS],
                [region_label(*quarter) for quarter in QUARTERS]),
@@ -595,7 +613,8 @@ FAMILIES = [
                short_facade_names(rng, FACADES), fewest)),
     # Which quarter of the plan has the fewest of a class.
     Family(name="fewest_in_region", operations=("count", "extreme"), frame=("region",), relations=0,
-           find_targets=lambda facts: [{"class": kind} for kind in VOCABULARY["fewest_in_region"]["classes"]],
+           find_targets=lambda facts: [{"class": kind} for kind in VOCABULARY["fewest_in_region"]["classes"]
+                                       if told_apart(facts, (kind,), QUARTERS)],
            compute_answer=lambda facts, target: extreme_in(
                [count_in_region(facts, target["class"], *quarter) for quarter in QUARTERS],
                [region_label(*quarter) for quarter in QUARTERS], fewest=True),
@@ -607,7 +626,8 @@ FAMILIES = [
            frame=("region", "direction"), relations=0,
            find_targets=lambda facts: [{"class": kind, "direction": direction}
                                        for kind in VOCABULARY["most_in_region_by_direction"]["classes"]
-                                       for direction in range(len(VOCABULARY["directions"]))],
+                                       for direction in range(len(VOCABULARY["directions"]))
+                                       if told_apart(facts, (kind,), QUARTERS, direction)],
            compute_answer=lambda facts, target: extreme_in(
                [count_in_region(facts, target["class"], *quarter, target["direction"]) for quarter in QUARTERS],
                [region_label(*quarter) for quarter in QUARTERS]),
@@ -619,7 +639,8 @@ FAMILIES = [
            frame=("region", "direction"), relations=0,
            find_targets=lambda facts: [{"class": kind, "direction": direction}
                                        for kind in VOCABULARY["fewest_in_region_by_direction"]["classes"]
-                                       for direction in range(len(VOCABULARY["directions"]))],
+                                       for direction in range(len(VOCABULARY["directions"]))
+                                       if told_apart(facts, (kind,), QUARTERS, direction)],
            compute_answer=lambda facts, target: extreme_in(
                [count_in_region(facts, target["class"], *quarter, target["direction"]) for quarter in QUARTERS],
                [region_label(*quarter) for quarter in QUARTERS], fewest=True),
@@ -631,7 +652,8 @@ FAMILIES = [
            balance=("class",),
            find_targets=lambda facts: [{"class": kind, "first": first, "second": second}
                                        for kind in VOCABULARY["compare_region_class_counts"]["classes"]
-                                       for first, second in REGION_PAIRS],
+                                       for first, second in REGION_PAIRS
+                                       if told_apart(facts, (kind,), [first, second])],
            compute_answer=lambda facts, target: more_in(
                [count_in_region(facts, target["class"], *target[at]) for at in ("first", "second")],
                [region_label(*target[at]) for at in ("first", "second")]),
