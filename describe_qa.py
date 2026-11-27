@@ -13,6 +13,8 @@ from pathlib import Path
 
 import pyarrow.parquet as pq
 
+from captioning_utils import image_size
+
 #: How many rows are read at a time, without their images.
 BATCH = 1024
 
@@ -60,10 +62,11 @@ def main() -> None:
     for name, shards in splits.items():
         described[name] = describe(shards)
         print(name, described[name]["plans"], "plans,", described[name]["questions"], "questions", flush=True)
+    size = image_size(next(iter(splits.values()))[0])
     (args.dataset_dir / "metadata.json").write_text(json.dumps({
         "format": "llava-conversations-v1",
         "source": "true records of synthetic.py of synthetic-floorplans-for-transcription, one per row",
-        "images": "512 x 512 grayscale PNG, an Image feature in the row, drawn from the record by draw.py",
+        "images": f"{size} x {size} grayscale PNG, an Image feature in the row, drawn from the record by draw.py",
         "questions": "families of qa_families.py, answers worked out from the record by plan_facts.py",
         "splits": described,
     }, indent=2), encoding="utf-8")

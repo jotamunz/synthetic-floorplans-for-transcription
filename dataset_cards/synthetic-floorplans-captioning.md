@@ -55,13 +55,13 @@ plans[3]["conversations"]  # one question and its caption
 | field | type | description |
 |---|---|---|
 | `id` | string | The plan's seed, padded to 7 digits. |
-| `image` | Image | A 512 × 512 grayscale PNG, black on white, drawn from the record alone. |
+| `image` | Image | A square grayscale PNG, black on white, drawn from the record alone, at the size its source was drawn; `metadata.json` gives it. |
 | `record` | struct | The plan's nodes and relationships, described [below](#the-record). |
 | `conversations` | list of {`from`, `value`} | One human question and one `gpt` answer. |
 
 ```json
 {"id": "0000003",
- "image": "<512 × 512 PNG>",
+ "image": "<PNG>",
  "record": {"nodes": ["…"], "relationships": ["…"]},
  "conversations": [
    {"from": "human", "value": "<image>\nGive a brief description of the image."},

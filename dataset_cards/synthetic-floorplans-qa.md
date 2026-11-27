@@ -63,7 +63,7 @@ plans[3]["questions"]      # the same questions, each with its family, tags and 
 | field | type | description |
 |---|---|---|
 | `id` | string | The plan's seed, padded to 7 digits. |
-| `image` | Image | A 512 × 512 grayscale PNG, black on white, drawn from the record. |
+| `image` | Image | A square grayscale PNG, black on white, drawn from the record, at the size its source was drawn; `metadata.json` gives it. |
 | `record` | struct | The plan's whole record, its nodes and relationships, as in its companion sets. |
 | `conversations` | list of {`from`, `value`} | Ten questions, each followed by its answer in a sentence. |
 | `questions` | list of {`family`, `operations`, `frame`, `relations`, `question`, `answer`} | The same questions, in the same order, each with its family, what answering it takes ([below](#what-a-question-takes)) and its answer's raw value. |
@@ -72,7 +72,7 @@ An illustrative row (its words are drawn at random, so a built row reads differe
 
 ```json
 {"id": "4004854",
- "image": "<512 × 512 PNG>",
+ "image": "<PNG>",
  "record": {"nodes": ["…"], "relationships": ["…"]},
  "conversations": [
    {"from": "human", "value": "<image>\nWhere is the front door of the layout?"},

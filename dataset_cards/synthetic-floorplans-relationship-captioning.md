@@ -64,13 +64,13 @@ plans[3]["conversations"]  # ten questions and their answers
 | field | type | description |
 |---|---|---|
 | `id` | string | The plan's seed, padded to 7 digits. |
-| `image` | Image | A 512 × 512 grayscale PNG, black on white, drawn from the record alone. |
+| `image` | Image | A square grayscale PNG, black on white, drawn from the record alone, at the size its source was drawn; `metadata.json` gives it. |
 | `record` | struct | The plan's whole record, its nodes and relationships, described [below](#the-record). |
 | `conversations` | list of {`from`, `value`} | Ten questions, each followed by its answer. |
 
 ```json
 {"id": "4000000",
- "image": "<512 × 512 PNG>",
+ "image": "<PNG>",
  "record": {"nodes": ["…"], "relationships": ["…"]},
  "conversations": [
    {"from": "human", "value": "What is R16?\n<image>"},

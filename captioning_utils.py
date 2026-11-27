@@ -73,6 +73,11 @@ def png(image: np.ndarray) -> bytes:
     return out.getvalue()
 
 
+def image_size(shard: Path) -> int:
+    first = pq.ParquetFile(shard).read_row_group(0, columns=["image"]).column("image")[0].as_py()
+    return Image.open(io.BytesIO(first["bytes"])).width
+
+
 def parts(dataset_dir: Path, split: str) -> list:
     whole = dataset_dir / f"{split}_labels.jsonl"
     found = [whole] if whole.exists() else sorted(dataset_dir.glob(f"{split}-*_labels.jsonl"))
