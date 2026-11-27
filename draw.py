@@ -2,10 +2,8 @@
 
 Every wall, outside or inside, is a black bar of one thickness along its segment, reaching half a
 thickness past its ends so that walls meeting in a corner close it. A door or outside door is a gap in
-its wall, closed across at each jamb; a window the same gap outlined, with a line down its middle.
-
-A generated record's segments are all horizontal or vertical. A predicted one can hold a tilted segment,
-which is drawn the same way, turned along it, so that the image shows the record as it is.
+its wall, closed across at each jamb; a window the same gap outlined, with a line down its middle. A room is not drawn: it is what its
+walls enclose. A record's furnishing, if it has one, is drawn beneath the walls (`icons.py`).
 """
 
 import math
@@ -13,9 +11,13 @@ import math
 import numpy as np
 import skia
 
+import icons
+
 #: The thickness of a wall, and of the lines of doors and windows, in pixels of a 512 render.
 WALL = 6.0
 LINE = 1.0
+#: The nodes drawn as gaps in their walls; rooms are not drawn at all.
+OPENINGS = ("door", "outside door", "window")
 
 
 def draw(record: dict, size: int) -> np.ndarray:
@@ -27,6 +29,9 @@ def draw(record: dict, size: int) -> np.ndarray:
     black = skia.Paint(Color=skia.ColorBLACK, AntiAlias=True)
     white = skia.Paint(Color=skia.ColorWHITE, AntiAlias=False)
     stroke = skia.Paint(Color=skia.ColorBLACK, Style=skia.Paint.kStroke_Style, StrokeWidth=line, AntiAlias=True)
+    # The furniture first, for the walls to be drawn over it.
+    if record.get("furnishing"):
+        icons.draw_furnishing(canvas, record["furnishing"], size / 512)
 
     def bar(start, end, width: float, reach: float) -> skia.Rect | skia.Path:
         """The rectangle `width` across along a segment, `reach` past its ends: a `Rect` for a horizontal or
@@ -68,7 +73,7 @@ def draw(record: dict, size: int) -> np.ndarray:
         if node["class"].endswith("wall"):
             fill(bar(*node["points"], wall, wall / 2), black)
     for node in record["nodes"]:
-        if node["class"].endswith("wall"):
+        if node["class"] not in OPENINGS:
             continue
         gap = bar(*node["points"], wall, 0)
         fill(bar(*node["points"], wall + 2, 0), white)

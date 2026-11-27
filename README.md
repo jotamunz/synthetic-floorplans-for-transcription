@@ -11,25 +11,27 @@ This repo generates synthetic floor plans and builds five datasets from them:
 | [QA](#qa) | a drawing, its record and questions about the plan with their answers | instruction tuning and evaluating a model on floor plans |
 
 Every plan is generated from its seed, so a seed always gives the same plan, record and drawing. A
-record lists the plan's walls, doors and windows, which walls are joined and which wall each opening
-stands in. A plan keeps the rules a plan must -- walls horizontal or vertical, exactly one wall between
-two rooms, every room reachable and opening off the living room, windows only in outside walls -- and
-its drawing is drawn from the record alone.
+record lists the plan's walls, doors, windows and rooms, which walls are joined, which wall each opening
+stands in and which rooms each wall and opening borders. A plan keeps the rules a plan must -- walls
+horizontal or vertical, exactly one wall between two rooms, every room reachable and opening off the
+living room, windows only in outside walls -- and is furnished, so that each room shows what it is. Its
+drawing is drawn from the record and its furniture alone.
 
 ## Datasets
 
 ### Transcription
 
-Per plan, the drawing a model reads and the record it should write: 450,000 training plans in nine
-parts, 5,000 each for validation and test, images at 512 px. What a plan holds and how it is made is in
-[its card](dataset_cards/synthetic.md), which each build copies into its folder as `README.md`.
+Per plan, the drawing a model reads and the record it should write: 1,000,000 training plans in twenty
+parts, 5,000 each for validation and test, images at 256 px. What a plan holds and how it is made is in
+[its card](dataset_cards/synthetic.md), which each build copies into its folder as `README.md`. Built from
+its seeds; stopped, the build takes up again where it was:
 
 ```
-./build_synthetic.sh ./synthetic
+./build_synthetic.sh ./synthetic 256 20     # folder, image size, training parts
 ```
 
-Generating is what takes the time, about 75,000 plans an hour on ten cores; drawing is a few minutes
-for all of them. The steps on their own:
+Generating is what takes the time, about 42,000 plans an hour on ten cores, furniture and all;
+drawing is a few minutes for all of them. The steps on their own:
 
 ```
 uv run create_synthetic_records.py --output-dir ./synthetic --split val --first-seed 1000000 --count 5000
@@ -39,7 +41,8 @@ uv run describe_records.py --dataset-dir ./synthetic --card dataset_cards/synthe
 ```
 
 - `synthetic.py` generates a plan from its seed, checks it and writes its record;
-- `draw.py` draws a record;
+- `furnish.py` furnishes its rooms, so that each shows what it is;
+- `draw.py` draws a record and its furniture, the furniture's symbols from `icons.py`.
 
 #### Browse the plans
 
