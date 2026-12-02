@@ -10,7 +10,7 @@
 # are drawn at that size, so the records are kept as they are.
 set -euo pipefail
 SOURCE="${1:?usage: build_predicted.sh SOURCE TRUTH [OUT]}"
-TRUTH="${2:?usage: build_predicted.sh SOURCE TRUTH [OUT]}"
+TRUTH="${2:-synthetic}"
 OUT="${3:-predicted}"
 mkdir -p "$OUT"
 for records in "$SOURCE"/*/predicted_records.jsonl; do

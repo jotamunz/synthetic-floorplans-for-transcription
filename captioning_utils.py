@@ -4,6 +4,10 @@ The images and records are the ones `draw_records.py` wrote. Each part of the sp
 the split itself if it is whole) becomes one Parquet shard, `data/{split}-0000k-of-0000n.parquet`, in
 seed order, with the dataset's features in its schema, so that `load_dataset` and the dataset viewer
 read the images as images. A row holds its plan's record, and its id is the plan's seed.
+
+Every set reads a record as a transcribing model writes it (`as_predicted`): a true record's furniture
+is put among its nodes, after the plan's, so that a set built from true records and one built from a
+model's predictions number their nodes alike, and publish the same record.
 """
 
 import argparse
@@ -20,7 +24,7 @@ import pyarrow.parquet as pq
 from datasets import List, Value
 from PIL import Image
 
-#: The feature of a row's record: its nodes and relationships as `synthetic.py` writes them.
+#: The feature of a row's record: its nodes, the furniture among them, and relationships (`as_predicted`).
 RECORD_FEATURE = {"nodes": List({"class": Value("string"), "points": List(List(Value("float64")))}),
                   "relationships": List({"type": Value("string"), "nodes": List(Value("int64"))})}
 
@@ -46,6 +50,18 @@ def parse_args(description: str, output_dir: str) -> argparse.Namespace:
     parser.add_argument("--output-dir", type=Path, default=Path(output_dir))
     parser.add_argument("--workers", type=int, default=max(1, multiprocessing.cpu_count() - 1))
     return parser.parse_args()
+
+
+def as_predicted(record: dict) -> dict:
+    """Converts a record to its predicted format, with a single list of nodes and relationships."""
+    if "furniture" not in record:
+        return record
+    plan = len(record["nodes"])
+    furniture = record["furniture"]
+    return {**{key: value for key, value in record.items() if key != "furniture"},
+            "nodes": record["nodes"] + [{"class": node["class"], "points": node["points"]} for node in furniture["nodes"]],
+            "relationships": record["relationships"] + [{**relationship, "nodes": [plan + at for at in relationship["nodes"]]}
+                                                        for relationship in furniture["relationships"]]}
 
 
 def stored_record(record: dict) -> dict:
@@ -111,7 +127,7 @@ def write_split(args: argparse.Namespace, schema: pa.Schema, columns: Callable[[
         for index, part in enumerate(names):
             images = np.load(args.dataset_dir / f"{part}_images.npy", mmap_mode="r")
             with open(args.dataset_dir / f"{part}_labels.jsonl", encoding="utf-8") as lines:
-                records = [json.loads(line) for line in lines]
+                records = [as_predicted(json.loads(line)) for line in lines]
             if len(records) != len(images):
                 raise ValueError(f"{part}: {len(records)} records but {len(images)} images")
             shard = data_dir / f"{args.split}-{index:05d}-of-{len(names):05d}.parquet"

@@ -6,6 +6,9 @@ hold is left out, and a dining table is drawn without chairs. The plan's look an
 it is drawn in and its pixels per metre -- are taken from the true record of the same seed, which
 lies on the same line of `--truth`.
 
+The record is otherwise kept as the model wrote it, its furniture among its nodes and every relationship,
+wrong ones too, so that its nodes and relationships stay in the order of their embeddings.
+
     uv run furnish_predicted.py --records predicted_records.jsonl --truth ./synthetic-rooms/val_labels.jsonl --output ./predicted/val_labels.jsonl
 """
 
