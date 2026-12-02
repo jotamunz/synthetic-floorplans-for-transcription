@@ -115,10 +115,11 @@ is answered by the two nodes it links, in either order. See
 Both are built from predicted records: a transcribing model's output, a folder per part (`val/`,
 `train-00/` …) with its `predicted_records.jsonl`. `build_predicted.sh` lays them out as a built transcription
 dataset, `{part}_labels.jsonl`, and draws them, `{part}_images.npy`, so that the drawing shows the
-record the rows hold:
+record the rows hold. Its furniture is drawn from the predicted nodes, in the look and scale of the
+true plan of the same seed, read from the dataset the model read (`furnish_predicted.py`):
 
 ```
-./build_predicted.sh ../detr-in-dimwit/d2g/out/embeddings ./predicted
+./build_predicted.sh ../detr-in-dimwit/d2g/out/embeddings ./synthetic-rooms ./predicted
 ```
 
 Any dataset laid out this way can be the source instead, `./synthetic` for the true records, or a split

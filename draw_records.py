@@ -2,11 +2,14 @@
 `(N, size, size)` uint8, row index = y, white background, dark ink, in the order of
 `{split}_labels.jsonl`.
 
-The records' points are placed in a 512 px drawing; drawn at another size, the labels are written
-anew beside the images with their points scaled to it.
+The records' points are placed in a drawing of `--frame` px, by default 512 as `create_synthetic_records.py`
+writes them; drawn at another size, the labels are written anew beside the images, `{split}_{size}_…`,
+with their points scaled to it. Labels already scaled, or a model's predictions of them, are placed in
+the drawing they were scaled to and drawn from it:
 
     uv run draw_records.py --dataset-dir ./synthetic --split val
     uv run draw_records.py --dataset-dir ./synthetic --split train --size 256
+    uv run draw_records.py --dataset-dir ./predicted --split val --frame 256 --size 256
 """
 
 import argparse
@@ -29,6 +32,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--dataset-dir", type=Path, default=Path("synthetic"))
     parser.add_argument("--split", required=True)
     parser.add_argument("--size", type=int, default=SIZE)
+    parser.add_argument("--frame", type=int, default=SIZE,help="The side in px of the drawing the labels' points are placed in.")
     parser.add_argument("--count", type=int, default=None, help="Draw only the first this many records.")
     parser.add_argument("--workers", type=int, default=max(1, multiprocessing.cpu_count() - 1))
     return parser.parse_args()
@@ -51,8 +55,8 @@ def scaled(record: dict, factor: float) -> dict:
 
 
 def drawn(job):
-    line, size = job
-    return draw.draw(scaled(json.loads(line), size / SIZE), size)
+    line, size, factor = job
+    return draw.draw(scaled(json.loads(line), factor), size)
 
 
 def main() -> None:
@@ -60,7 +64,8 @@ def main() -> None:
     source = args.dataset_dir / f"{args.split}_labels.jsonl"
     with open(source, encoding="utf-8") as lines:
         count = sum(1 for _ in lines) if args.count is None else args.count
-    name = args.split if args.size == SIZE else f"{args.split}_{args.size}"
+    factor = args.size / args.frame
+    name = args.split if args.size == args.frame else f"{args.split}_{args.size}"
     images = np.lib.format.open_memmap(args.dataset_dir / f"{name}_images.npy", mode="w+", dtype=np.uint8,
                                        shape=(count, args.size, args.size))
     # Read, drawn and written a block at a time, so that a split of any size fits in memory.
@@ -69,9 +74,9 @@ def main() -> None:
         done = 0
         while done < count:
             block = [line.rstrip("\n") for line in islice(lines, min(BLOCK, count - done))]
-            for at, image in enumerate(pool.map(drawn, [(line, args.size) for line in block], chunksize=32)):
+            for at, image in enumerate(pool.map(drawn, [(line, args.size, factor) for line in block], chunksize=32)):
                 images[done + at] = image
-            out.writelines((line if args.size == SIZE else json.dumps(scaled(json.loads(line), args.size / SIZE))) + "\n" for line in block)
+            out.writelines((line if args.size == args.frame else json.dumps(scaled(json.loads(line), factor))) + "\n" for line in block)
             done += len(block)
             if done % (20 * BLOCK) < BLOCK or done == count:
                 print(f"{args.split}: {done} of {count}", flush=True)
