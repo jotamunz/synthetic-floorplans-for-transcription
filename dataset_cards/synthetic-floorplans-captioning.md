@@ -26,10 +26,11 @@ configs:
 
 # Synthetic Floor Plans Captioning
 
-Generated floor plan drawings, each with a caption saying what the plan holds: how many walls, doors,
-windows and rooms, which way it is shaped, and which way its entrance faces. The set is meant for aligning a
-vision encoder with a language model, and follows the conversation format of
-[LLaVA-Pretrain](https://huggingface.co/datasets/liuhaotian/LLaVA-Pretrain).
+Generated floor plan drawings of furnished flats, each with a caption describing the plan as a listing:
+how many rooms it has and what they are, what furniture each room holds, which way its windows face, the
+balconies it opens onto, and where the entrance is. The set is meant for aligning a vision encoder with a
+language model, and follows the conversation format of
+[LLaVA](https://github.com/haotian-liu/LLaVA).
 
 The plans are fresh ones from the generator of
 [synthetic-floorplans-for-transcription](https://huggingface.co/datasets/benikm91/synthetic-floorplans-for-transcription),
@@ -68,7 +69,7 @@ plans[3]["conversations"]  # one question and its caption
    {"from": "gpt", "value": "a tall layout comprising a few doors, multiple exterior walls, a handful of internal walls, the front door facing the right and some outer windows."}]}
 ```
 
-LLaVA-Pretrain ships its images in a zip and names each in its `image` field. Here the image is in the
+LLaVA's datasets ship their images in a zip and name each in its `image` field. Here the image is in the
 row, so the dataset viewer shows it and nothing needs unpacking. For training code that expects the
 original layout, write each image to `{id}.png` and set `image` to that name.
 
@@ -82,10 +83,15 @@ record alone.
  "relationships": [{"type": "joined", "nodes": [0, 1]}, "…"]}
 ```
 
-- A **node** has a class (`outside wall`, `inside wall`, `door`, `outside door` or `window`) and the two
-  ends of its segment, in pixels of the image, x from the left and y from the top.
+- A **node** has a class and its points, in pixels of the image, x from the left and y from the top.
+  The plan's own nodes come first: walls and openings (`outside wall`, `inside wall`, `door`,
+  `outside door`, `window`), each the two ends of its segment. Then its rooms (`living`, `kitchen`,
+  `bedroom`, `bathroom`, `storage`, `balcony`), which have no points (`null`). Then its furniture (`bed`,
+  `sofa`, `toilet` …), each the corners of the box of its ink, back-left then front-right.
 - A **relationship** has a type and the two nodes it links, as positions in `nodes`. `joined` links two
-  walls that share an end, and `in` links an opening to the wall it stands in, opening first.
+  walls that share an end, `in` links an opening to the wall it stands in, opening first, and `borders`
+  links a wall or opening to a room beside it, room second. Furniture has no relationships: an item's
+  room is the one whose walls enclose it.
 
 The format is the one of
 [synthetic-floorplans-for-transcription](https://huggingface.co/datasets/benikm91/synthetic-floorplans-for-transcription),
@@ -93,53 +99,46 @@ whose card describes it in full.
 
 ## Questions
 
-Each question is one of the 22 that LLaVA-Pretrain asks: 11 phrasings, each with `<image>` before and
-after it. The plan with seed `s` gets question `s mod 22`, so all of them are asked equally often.
+Each question is one of LLaVA's 16 prompts for a detailed description, each with `<image>` before and
+after it. The plan with seed `s` gets question `s mod 32`, so all of them are asked equally often.
 
 ## Captions
 
-A caption opens with what the image is, adds a verb, and then lists the plan's contents in a shuffled
-order. All word choices come from a random generator seeded by the plan, so a plan always gets the same
-caption. Captions average about 29 words.
+A caption describes the plan as a flat's listing. All word choices and the order of its sentences come
+from a random generator seeded by the plan, so a plan always gets the same caption. The shares below
+were measured on the 5,000 validation plans.
 
-**Counts** are given in words, not exact numbers, because exact counting is left to question answering.
-The ranges are close across classes, so that a word means about the same amount everywhere. The shares
-for walls and windows were measured on 2,000 training plans. Outside wall counts are always even,
-because a rectilinear outline turns an even number of times.
+**The opening sentence** counts the rooms and lists them, balconies among them, in a shuffled order: "A
+five-room flat with two bedrooms, a balcony, a kitchen, a living room and a bathroom." Every room counts
+except balconies, as listings do. Plans have from 1 to 10 rooms, most of them 4 to 8. The plan is called
+what the drawing shows, "a five-room floor plan", "a line drawing of a five-room floor plan", "a
+five-room apartment layout" …, or the flat it is, "a five-room apartment".
 
-| counted | "a few", "a handful of" | "several", "multiple", "a number of", "some" | "many", "a lot of", "numerous", … |
-|---|---|---|---|
-| outside walls | 4–6: 9% | 8–10: 22% | 12+: 69% |
-| inside walls | 2–6: 26% | 7–10: 39% | 11+: 32% |
-| windows | 2–4: 27% | 5–8: 61% | 9+: 12% |
-| doors | 2–3: 10% | 4–7: 58% | 8+: 28% |
-| rooms | 2–4: 13% | 5–8: 59% | 9+: 28% |
+**A sentence per room**, balconies excepted, names the room first and then says, in a shuffled order:
 
-A count of one reads "a" or "a single", and a count of zero reads "no".
+- **its furniture.** Each item is the room whose walls enclose the middle of its box. Furniture is never
+  counted: a class the room holds more than one of is named in the plural ("has a bed, nightstands and a
+  wardrobe"). A kitchen counter, sink, hob or fridge in the living room is said apart, as an open
+  kitchen: "has an open kitchen with a sink and a hob".
+- **its windows and the way they face.** A window faces where the outside is, so a window in a facade set
+  back into the plan faces the way it opens wherever it lies: "has a window facing the top", "has
+  windows towards the left and bottom". A room without windows says so, "has no windows": half the
+  bathrooms, a third of the living rooms and 5% of the bedrooms have none.
+- **the balcony it opens onto**, with the balcony's furniture: "opens onto a balcony with a bistro table
+  and plants". A balcony opens off the living room or a bedroom.
+- **a bedroom's own bathroom**, the one a door leads into from it: "has an ensuite bathroom".
 
-**Walls** are counted the way a viewer sees them, as straight runs. The record ends a wall wherever
-another meets it, so one straight facade can be several record walls; a caption counts it as one.
+What is said of a room comes in one run, set apart by commas ("has no windows, opens onto a balcony, and
+has a bed and a desk"), or the first and then the rest ("has a bed and a desk; it also has no windows").
 
-**Doors or rooms:** half the captions count the inside doors and half count the rooms. A plan has one
-room more than it has inside doors, and balconies count as rooms. A plan without inside doors is
-always "a single room", and its wall counts are left out.
+**The entrance** has a sentence of its own: the room it opens into, always the living room, and the way it
+faces, as the windows do: "The entrance is in the living room and faces the left."
 
-**Orientation** is named only when it is evident, from the box around the outside walls. If the longer
-side is at most 1.1 times the shorter, the plan is square (19% of plans). If it is at least 1.5 times
-the shorter, the plan is wide (18%) or tall (10%). The remaining 53% name no orientation.
+The room sentences and the entrance's come in a shuffled order. Several rooms of one kind are told apart
+only by their order in the caption: "a bedroom", "another bedroom", "a third bedroom".
 
-**The entrance** is named but not counted, since every plan has exactly one. Its side is the way it
-opens, where the outside is: "the front door facing the right", "an entrance opening to the top". The
-wording only ever says which way it faces, never where it lies, so an entrance in a facade set back
-into the plan can face the bottom while lying in the plan's top half. The
-[node captioning set](https://huggingface.co/datasets/jotamunz/synthetic-floorplans-node-captioning)
-says where a node lies, "at the top of the floor plan", and never which way it faces.
-
-**Placement:** 30% of the time, windows and door counts also say which walls they stand in: "several
-windows in the exterior walls".
-
-**Synonyms:** each class has several names, such as "outside wall", "exterior wall", "external wall"
-and "perimeter wall". An evaluation should map them back to their class.
+**Synonyms:** many classes have several names, such as "living room" and "living area", or "wardrobe" and
+"closet". A caption calls a class the same throughout. An evaluation should map them back to their class.
 
 ## Splits
 
@@ -156,28 +155,23 @@ so a model trained on that dataset has not seen these plans.
 ## Limitations
 
 - The plans are generated, and all their walls are horizontal or vertical. Real floor plans are more
-  varied, and the drawings carry no text, dimensions or furniture.
-- The drawing does not show what a room is used for, so captions never name room types.
-- Count words are coarse, and neighbouring counts on either side of a range get different words.
-- Captions describe the plan as a whole. They give no positions, only the way the entrance faces.
+  varied, and the drawings carry no text or dimensions.
+- Rooms of one kind are not told apart by where they lie or how large they are.
+- Captions say which way windows and the entrance face, never where in the plan they lie.
+- Details of the drawn furniture that the record does not hold, such as a single or double bed or the
+  chairs around a table, are not described.
 
 ## Regenerating
 
 The set is built with the `instruction-tuning` branch of
 [synthetic-floorplans-for-transcription](https://github.com/jotamunz/synthetic-floorplans-for-transcription/tree/instruction-tuning):
 the plans from their seeds, then the captions. A seed always gives the same plan. Questions and words
-are in `captioning_config/vocabulary.json`.
+are in `captioning_config/captioning_vocabulary.json`, and the names of the classes in
+`captioning_config/shared_vocabulary.json`.
 
 ```bash
-uv run create_synthetic_records.py --output-dir ./plans --split val --first-seed 4000000 --count 5000
-uv run create_synthetic_records.py --output-dir ./plans --split test --first-seed 5000000 --count 5000
-for part in 0 1 2 3; do
-    uv run create_synthetic_records.py --output-dir ./plans --split "train-0$part" --first-seed $((3000000 + part * 50000)) --count 50000
-done
-for split in val test train-00 train-01 train-02 train-03; do
-    uv run draw_records.py --dataset-dir ./plans --split "$split"
-done
-./build_captioning.sh ./plans ./captioning
+./build_synthetic.sh ./synthetic-rooms 256 4
+./build_captioning.sh ./synthetic-rooms ./captioning
 ```
 
 ## License

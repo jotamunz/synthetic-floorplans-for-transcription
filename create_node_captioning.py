@@ -27,10 +27,10 @@ from plan_facts import Entity, Facts
 #: column (see `plan_facts.py`), what it calls the plan, and the names of the classes it names differently.
 VOCABULARY = config("entity_vocabulary.json")
 
-#: What each class is called: the names the image captioning set uses, except where the entity config
-#: names a class differently. A wall here is one piece of the record, so walls are named as segments; the
+#: What each class is called: the names every set shares, except where the entity config names a class
+#: differently. A wall here is one piece of the record, so walls are named as segments; the
 #: image captioning set counts walls as the drawing shows them, each straight wall once.
-CLASSES = {**config("vocabulary.json")["classes"], **VOCABULARY.get("classes", {})}
+CLASSES = {**config("shared_vocabulary.json")["classes"], **VOCABULARY.get("classes", {})}
 
 #: How many of a plan's nodes its conversation asks about; a plan with fewer is asked about all.
 QUESTIONS = 10

@@ -19,6 +19,9 @@ it, ended wherever another wall meets it. The record's classes name its pieces, 
 'outside wall' is an outside wall segment. `entities` holds the record's nodes, its segments among them,
 `walls` the walls the drawing shows, and `counts` counts both.
 
+The rooms are nodes without points; what each holds is read off the `borders` relationships: the walls
+that close it, the windows it has, the balconies it opens onto and the furniture inside it.
+
     facts = Facts(record)
     facts.counts["outside wall"]            # 16 walls, as the drawing shows them
     facts.counts["outside wall segment"]    # 23 pieces, as the record holds them
@@ -29,6 +32,11 @@ it, ended wherever another wall meets it. The record's classes name its pieces, 
     facts.entrance              # 1, facing the bottom
     facts.facades[12]           # 2, on the left facade; None for a node in no facade
     facts.shape                 # 2, wide
+    facts.room_furniture[44]    # Counter({'nightstand': 2, 'bed': 1}), the furniture of a room
+    facts.room_windows[44]      # [0, 2], a window facing the top and one facing the left
+    facts.room_balconies[42]    # [48], the balconies a room opens onto
+    facts.room_ensuites[44]     # [47], a bedroom's own bathroom
+    facts.entrance_room         # 42, the room the entrance opens into
 """
 
 from collections import Counter
@@ -53,6 +61,10 @@ ENTRANCE = "outside door"
 WALLS = ("outside wall", "inside wall")
 #: The classes of the nodes in the plan's facades: its outside walls and the openings in them.
 FACADE = ("outside wall", "outside door", "window")
+#: The classes of the plan's own nodes, its walls and openings; and the kinds of its rooms, nodes without
+#: points. Any other node with points is an item of furniture.
+PLAN = ("outside wall", "inside wall", "door", "outside door", "window")
+ROOMS = ("living", "kitchen", "bedroom", "bathroom", "storage", "balcony")
 
 
 @dataclass(frozen=True)
@@ -294,6 +306,101 @@ class Facts:
         """The facade every node is on, in the record's order: the way it faces for an outside wall
         segment and the openings in them, None for any other node."""
         return [self.facing(node["points"]) if node["class"] in FACADE else None for node in self.record["nodes"]]
+
+    @cached_property
+    def rooms_of(self) -> dict:
+        """The rooms every wall and opening borders, by their positions in the record: its `borders`
+        relationships, which name the wall or opening first. An inside wall or a door borders two rooms,
+        an outside wall, a window or the entrance one."""
+        found = {}
+        for relationship in self.record["relationships"]:
+            if relationship["type"] == "borders":
+                piece, room = relationship["nodes"]
+                found.setdefault(piece, []).append(room)
+        return found
+
+    @cached_property
+    def room_nodes(self) -> list:
+        """The positions in the record of the plan's rooms, balconies among them, in its order."""
+        return [at for at, node in enumerate(self.record["nodes"]) if node["class"] in ROOMS]
+
+    @cached_property
+    def room_shapes(self) -> dict:
+        """Every room as a polygon, by its position in the record: the area the walls it borders close."""
+        nodes = self.record["nodes"]
+        walls = {room: [] for room in self.room_nodes}
+        for piece, rooms in self.rooms_of.items():
+            if nodes[piece]["class"] in WALLS:
+                for room in rooms:
+                    walls.setdefault(room, []).append(LineString(nodes[piece]["points"]))
+        return {room: shapely.union_all(shapely.get_parts(shapely.polygonize(lines))) for room, lines in walls.items()}
+
+    @cached_property
+    def room_windows(self) -> dict:
+        """The way each window of every room faces, by the room's position in the record, in the record's
+        order of the windows; a room without windows has none."""
+        found = {room: [] for room in self.room_nodes}
+        for at, node in enumerate(self.record["nodes"]):
+            if node["class"] == "window":
+                for room in self.rooms_of.get(at, []):
+                    found.setdefault(room, []).append(self.facing(node["points"]))
+        return found
+
+    @cached_property
+    def room_furniture(self) -> dict:
+        """How many items of each class of furniture every room has, by its position in the record: those
+        whose box has its middle in the room. The record does not link furniture to rooms; an item's room
+        is the one whose walls enclose it."""
+        found = {room: Counter() for room in self.room_nodes}
+        for node in self.record["nodes"]:
+            if node["class"] in PLAN or node["class"] in ROOMS or "points" not in node:
+                continue
+            (x0, y0), (x1, y1) = node["points"]
+            for room, shape in self.room_shapes.items():
+                if shapely.contains_xy(shape, (x0 + x1) / 2, (y0 + y1) / 2):
+                    found.setdefault(room, Counter())[node["class"]] += 1
+                    break
+        return found
+
+    @cached_property
+    def room_doors(self) -> dict:
+        """The rooms every room has a door into, by the positions in the record of both: those a door
+        between them borders."""
+        nodes = self.record["nodes"]
+        found = {room: [] for room in self.room_nodes}
+        for at, node in enumerate(nodes):
+            rooms = self.rooms_of.get(at, [])
+            if node["class"] == "door" and len(rooms) == 2:
+                for room, other in (rooms, rooms[::-1]):
+                    found.setdefault(room, []).append(other)
+        return found
+
+    def doors_into(self, room: int, kind: str) -> list:
+        """The rooms of a kind a room has a door into, by their positions in the record."""
+        return [other for other in self.room_doors.get(room, []) if self.record["nodes"][other]["class"] == kind]
+
+    @cached_property
+    def room_balconies(self) -> dict:
+        """The balconies every room opens onto, by the positions in the record of both. A balcony opens off
+        the living room or a bedroom."""
+        return {room: self.doors_into(room, "balcony") for room in self.room_nodes
+                if self.record["nodes"][room]["class"] != "balcony"}
+
+    @cached_property
+    def room_ensuites(self) -> dict:
+        """The bathrooms every bedroom has a door into, its own, by the positions in the record of both;
+        the plan's other bathrooms open off the living room."""
+        return {room: self.doors_into(room, "bathroom") for room in self.room_nodes
+                if self.record["nodes"][room]["class"] == "bedroom"}
+
+    @cached_property
+    def entrance_room(self) -> int | None:
+        """The position in the record of the room the entrance opens into; None unless the plan has exactly
+        one entrance, bordering one room."""
+        doors = [at for at, node in enumerate(self.record["nodes"]) if node["class"] == ENTRANCE]
+        if len(doors) != 1 or len(self.rooms_of.get(doors[0], [])) != 1:
+            return None
+        return self.rooms_of[doors[0]][0]
 
     @cached_property
     def entrance(self) -> int | None:

@@ -174,7 +174,7 @@ The set is built with the `instruction-tuning` branch of
 the plans from their seeds, a transcribing model's records of them, drawn anew, then the
 conversations. A seed always gives the same plan. Questions and
 words are in `captioning_config/entity_vocabulary.json`, and class names in
-`captioning_config/vocabulary.json`.
+`captioning_config/shared_vocabulary.json`.
 
 ```bash
 uv run create_synthetic_records.py --output-dir ./plans --split val --first-seed 4000000 --count 5000

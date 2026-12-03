@@ -23,13 +23,12 @@ from plan_facts import ENTRANCE, Entity, Facts
 #: Per family, its questions, the sentences of its answers and what it asks about; and what the plan is called.
 VOCABULARY = config("qa_vocabulary.json")
 
-#: What each kind is called, under its name in `Facts.counts`: a class as the image captioning set calls it,
-#: a wall as the drawing shows it, and a wall segment as the entity captioning sets call the record's
-#: pieces; and a room as the image captioning set calls it. Its singular and plural names are in the same
+#: What each kind is called, under its name in `Facts.counts`: a class, a room among them, by the names
+#: every set shares, a wall as the drawing shows it, and a wall segment as the entity captioning sets call
+#: the record's pieces. Its singular and plural names are in the same
 #: order, so that a name can be taken in both.
-CLASSES = {**config("vocabulary.json")["classes"],
-           **{f"{kind} segment": names for kind, names in config("entity_vocabulary.json")["classes"].items()},
-           "room": config("vocabulary.json")["rooms"]}
+CLASSES = {**config("shared_vocabulary.json")["classes"],
+           **{f"{kind} segment": names for kind, names in config("entity_vocabulary.json")["classes"].items()}}
 
 
 @dataclass(frozen=True)

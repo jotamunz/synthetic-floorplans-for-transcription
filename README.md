@@ -65,26 +65,31 @@ uv run compare_resplan.py --resplan ./source/ResPlan.pkl
 
 ### Captioning
 
-The same plans in the conversation format of LLaVA-Pretrain: per plan its image, one of LLaVA-Pretrain's
-own questions, and a caption of how many walls, doors, windows and rooms it has, which way it is shaped
-and which way its entrance faces. See [its card](dataset_cards/synthetic-floorplans-captioning.md).
+The same plans in the conversation format of LLaVA: per plan its image, one of LLaVA's detailed
+description prompts, and a caption of the plan as a flat's listing, from its true record: how many rooms
+it has and what they are, then a sentence per room on its furniture, its windows and the way they face,
+its balcony and a bedroom's own bathroom, and one on the entrance, in a shuffled order. Furniture is never
+counted. See
+[its card](dataset_cards/synthetic-floorplans-captioning.md).
 
-> a tall layout comprising a few doors, multiple exterior walls, a handful of internal walls, the front
-> door facing the right and some outer windows.
+> A four-room apartment with a bedroom, a balcony, a living room, a kitchen and a bathroom. The bathroom
+> has no windows, and has a toilet, a washbasin and a shower. The entrance is in the living room and faces
+> the bottom. …
 
-Built from a built transcription dataset:
+Built from the true records of a built transcription dataset:
 
 ```
-./build_captioning.sh ./synthetic ./captioning
+./build_captioning.sh ./synthetic-rooms ./captioning
 ```
 
 or a split at a time (`--split train` reads `train-00` … in order):
 
 ```
-uv run create_captioning.py --dataset-dir ./synthetic --split val --output-dir ./captioning
+uv run create_captioning.py --dataset-dir ./synthetic-rooms --split val --output-dir ./captioning
 ```
 
-Its questions and words are in `captioning_config/vocabulary.json`.
+Its questions and words are in `captioning_config/captioning_vocabulary.json`, and the names of the
+classes, which every set shares, in `captioning_config/shared_vocabulary.json`.
 
 ### Node captioning
 
@@ -134,7 +139,7 @@ uv run create_relationship_captioning.py --dataset-dir ./predicted --split val -
 ```
 
 Their questions and words are in `captioning_config/entity_vocabulary.json`, and the node captioning
-set's class names in `captioning_config/vocabulary.json`, shared with image captioning.
+set's class names in `captioning_config/shared_vocabulary.json`, shared by every set.
 
 ### QA
 

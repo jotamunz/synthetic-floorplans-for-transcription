@@ -1,0 +1,79 @@
+{
+  "prompts": [
+    "Describe the following image in detail.\n<image>",
+    "<image>\nDescribe the following image in detail.",
+    "Provide a detailed description of the given image.\n<image>",
+    "<image>\nProvide a detailed description of the given image.",
+    "Give an elaborate explanation of the image you see.\n<image>",
+    "<image>\nGive an elaborate explanation of the image you see.",
+    "Share a comprehensive rundown of the presented image.\n<image>",
+    "<image>\nShare a comprehensive rundown of the presented image.",
+    "Offer a thorough analysis of the image.\n<image>",
+    "<image>\nOffer a thorough analysis of the image.",
+    "Explain the various aspects of the image before you.\n<image>",
+    "<image>\nExplain the various aspects of the image before you.",
+    "Clarify the contents of the displayed image with great detail.\n<image>",
+    "<image>\nClarify the contents of the displayed image with great detail.",
+    "Characterize the image using a well-detailed description.\n<image>",
+    "<image>\nCharacterize the image using a well-detailed description.",
+    "Break down the elements of the image in a detailed manner.\n<image>",
+    "<image>\nBreak down the elements of the image in a detailed manner.",
+    "Walk through the important details of the image.\n<image>",
+    "<image>\nWalk through the important details of the image.",
+    "Portray the image with a rich, descriptive narrative.\n<image>",
+    "<image>\nPortray the image with a rich, descriptive narrative.",
+    "Narrate the contents of the image with precision.\n<image>",
+    "<image>\nNarrate the contents of the image with precision.",
+    "Analyze the image in a comprehensive and detailed manner.\n<image>",
+    "<image>\nAnalyze the image in a comprehensive and detailed manner.",
+    "Illustrate the image through a descriptive explanation.\n<image>",
+    "<image>\nIllustrate the image through a descriptive explanation.",
+    "Examine the image closely and share its details.\n<image>",
+    "<image>\nExamine the image closely and share its details.",
+    "Write an exhaustive depiction of the given image.\n<image>",
+    "<image>\nWrite an exhaustive depiction of the given image."
+  ],
+  "plans": [
+    "a {count}-room floor plan",
+    "the plan of a {count}-room floor",
+    "a {count}-room floorplan",
+    "a {count}-room layout",
+    "a {count}-room apartment layout",
+    "a {count}-room residential floor plan",
+    "a {count}-room plan drawing",
+    "a line drawing of a {count}-room floor plan",
+    "a {count}-room architectural plan"
+  ],
+  "numbers": ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"],
+  "listing": ["{plan} with {rooms}", "{plan} comprising {rooms}", "{plan} consisting of {rooms}", "{plan} made up of {rooms}"],
+  "subjects": {
+    "only": ["the {room}"],
+    "first": ["one {room}", "a {room}"],
+    "second": ["another {room}", "a second {room}"],
+    "later": ["a {ordinal} {room}"]
+  },
+  "ordinals": ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh",
+               "twelfth"],
+  "sentences": ["{subject} {statements}", "{subject} {first}; it also {rest}"],
+  "furnished": ["has {items}", "contains {items}", "is furnished with {items}", "holds {items}"],
+  "unfurnished": ["is empty", "has no furniture"],
+  "open_kitchen": ["has an open kitchen with {items}", "has a kitchenette with {items}", "includes an open kitchen with {items}"],
+  "windows": {
+    "none": ["has no windows", "is without windows"],
+    "some": ["has {windows} facing the {sides}", "has {windows} towards the {sides}"]
+  },
+  "balcony": ["opens onto {balcony}", "leads out to {balcony}", "has access to {balcony}"],
+  "furnished_balcony": ["a {balcony} with {items}"],
+  "ensuite": ["has its own {bathroom}", "has an ensuite {bathroom}", "leads into a private {bathroom}"],
+  "entrance": {
+    "placed": ["the {entrance} is in the {living} and faces the {side}", "the {entrance} opens into the {living}, facing the {side}",
+               "the {entrance} leads into the {living} and opens to the {side}"],
+    "unplaced": ["the {entrance} is in the {living}", "the {entrance} opens into the {living}"]
+  },
+  "sides": [
+    ["top"],
+    ["bottom"],
+    ["left"],
+    ["right"]
+  ]
+}
