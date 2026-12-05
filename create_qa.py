@@ -7,8 +7,9 @@ its answer as a value.
 The questions are drawn from the families of `qa_families.py`: a family, by its weight in
 `captioning_config/qa_sampling.json`, among those the plan can be asked and not asked yet, then one of its
 targets, all alike, or for a family that balances its answers, every group of answers alike. All of it is
-drawn at random from the plan's seed. Only the first question shows the image, by `<image>`, as LLaVA
-does. The plans are the true ones, those a built transcription dataset holds.
+drawn at random from the plan's seed. Only the first question shows the image and the record, by
+`<image>` and right after it `<record>`, as LLaVA names its image once. The record's nodes and
+relationships come per wall segment, so they tell what the drawing's whole walls do not. The plans are the true ones, those a built transcription dataset holds.
 
 The splits are read and written as `captioning_utils.py` does for every set.
 
@@ -20,7 +21,7 @@ import random
 
 from datasets import Features, Image as ImageFeature, List, Value
 
-from captioning_utils import IMAGE_TOKEN, RECORD_FEATURE, config, parse_args, write_split
+from captioning_utils import IMAGE_TOKEN, RECORD_FEATURE, RECORD_TOKEN, config, parse_args, write_split
 from plan_facts import Facts
 from qa_families import FAMILIES
 
@@ -81,7 +82,7 @@ def columns(record: dict) -> dict:
     turns, questions = [], []
     for family, target, value in pick(rng, facts):
         question, answer = family.phrase(rng, target, value)
-        turns += [{"from": "human", "value": f"{IMAGE_TOKEN}\n{question}" if not turns else question},
+        turns += [{"from": "human", "value": f"{IMAGE_TOKEN}\n{RECORD_TOKEN}\n{question}" if not turns else question},
                   {"from": "gpt", "value": answer}]
         questions.append({"family": family.name, "operations": list(family.operations), "frame": list(family.frame),
                           "relations": family.relations, "question": question, "answer": str(value)})

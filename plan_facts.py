@@ -1,13 +1,12 @@
 """The facts a plan's record implies, beyond what it lists: which way each node runs, where it lies and the
-facade it is on, how many walls the drawing shows and how many pieces the record holds, how the plan is
-shaped and which way its entrance faces. Every set that describes a plan, its captions and its questions,
+facade it is on, how many walls the drawing shows and how many pieces the record holds, and which way
+its entrance faces. Every set that describes a plan, its captions and its questions,
 says these facts in words, and takes them from here so that all of them mean the same by them.
 
 The facts are numbers, each the index of its words in the vocabularies:
 
 - a node's direction: 0 horizontal, 1 vertical;
 - where a node lies: row 0 not clear, 1 top, 2 bottom; column 0 not clear, 1 left, 2 right;
-- the plan's shape: 0 not evident, 1 square, 2 wide, 3 tall;
 - the way the entrance faces, and the facade a node is on: 0 top, 1 bottom, 2 left, 3 right.
 
 Where a node lies and which way it faces are two facts: an entrance in a facade set back into the plan
@@ -20,18 +19,19 @@ it, ended wherever another wall meets it. The record's classes name its pieces, 
 `walls` the walls the drawing shows, and `counts` counts both.
 
 The rooms are nodes without points; what each holds is read off the `borders` relationships: the walls
-that close it, the windows it has, the balconies it opens onto and the furniture inside it.
+that close it, the windows it has, the balconies it opens onto and the furniture inside it. A balcony is
+a room node but never a room: `rooms`, and every question about rooms, leave it out.
 
     facts = Facts(record)
     facts.counts["outside wall"]            # 16 walls, as the drawing shows them
     facts.counts["outside wall segment"]    # 23 pieces, as the record holds them
     facts.walls[3].direction    # 1, vertical, a whole wall
     facts.openings_by_wall[3]   # Counter({'window': 2}), the openings standing in it
-    facts.openings_by_room[0]   # Counter({'door': 3, 'window': 2}), the openings of a room's walls
+    facts.rooms                 # [42, 43, 44, 45], the rooms, balconies left out
+    facts.room_openings[42]     # Counter({'door': 3, 'window': 2, 'outside door': 1}), the openings a room borders
     facts.entities[12].row      # 1, the top
     facts.entrance              # 1, facing the bottom
     facts.facades[12]           # 2, on the left facade; None for a node in no facade
-    facts.shape                 # 2, wide
     facts.room_furniture[44]    # Counter({'nightstand': 2, 'bed': 1}), the furniture of a room
     facts.room_windows[44]      # [0, 2], a window facing the top and one facing the left
     facts.room_balconies[42]    # [48], the balconies a room opens onto
@@ -50,11 +50,6 @@ from shapely.geometry import LineString
 #: How far the central band reaches from the plan's middle along each axis, as a share of the plan's size
 #: along it. A node lies on a side only if all of it is past the band, so one crossing the middle does not.
 CLEAR = 0.1
-
-#: How many times longer one side of the outline may be than the other for it to be evidently square,
-#: and must be at least for it to be evidently wide or tall; in between, its shape is not evident.
-SQUARE = 1.1
-ELONGATED = 1.5
 
 #: The class of the plan's entrance, and the classes of its walls.
 ENTRANCE = "outside door"
@@ -206,39 +201,6 @@ class Facts:
         return found
 
     @cached_property
-    def room_outlines(self) -> list:
-        """Every room, balconies among them, as a polygon: the areas all walls enclose. The record runs a wall
-        through its doors and windows, so the walls alone close every room."""
-        walls = [LineString(node["points"]) for node in self.record["nodes"] if node["class"] in WALLS]
-        return list(shapely.get_parts(shapely.polygonize(walls)))
-
-    @cached_property
-    def opening_rooms(self) -> dict:
-        """The rooms every opening opens into, by the opening's position in the record and the rooms' in
-        `room_outlines`: those a pixel to either side of its middle. A door opens into two rooms, and a
-        window or the entrance into one, the other side being outside."""
-        found = {}
-        for at, node in enumerate(self.record["nodes"]):
-            if node["class"] in WALLS:
-                continue
-            (x0, y0), (x1, y1) = node["points"]
-            middle_x, middle_y = (x0 + x1) / 2, (y0 + y1) / 2
-            across = [(0, -1), (0, 1)] if y0 == y1 else [(-1, 0), (1, 0)]
-            found[at] = [room for dx, dy in across for room, outline in enumerate(self.room_outlines)
-                         if shapely.contains_xy(outline, middle_x + dx, middle_y + dy)]
-        return found
-
-    @cached_property
-    def openings_by_room(self) -> list:
-        """How many openings of each class every room has, in the order of `room_outlines`: those in its
-        walls."""
-        found = [Counter() for _ in self.room_outlines]
-        for at, rooms in self.opening_rooms.items():
-            for room in rooms:
-                found[room][self.record["nodes"][at]["class"]] += 1
-        return found
-
-    @cached_property
     def counts(self) -> Counter:
         """How many of each kind the plan has: of every class as many as the record holds, except walls,
         which are counted both ways, 'outside wall' as the drawing shows them and 'outside wall segment'
@@ -256,24 +218,6 @@ class Facts:
             return sum(wall.kind == kind and wall.direction == direction for wall in self.walls)
         node_class = kind.removesuffix(" segment")
         return sum(entity.kind == node_class and entity.direction == direction for entity in self.entities)
-
-    @cached_property
-    def rooms(self) -> int:
-        """How many rooms the plan has, balconies among them. The generator gives every room but the living
-        room one door, into it from the room it opens off, so a plan has one room more than doors."""
-        return self.counts["door"] + 1
-
-    @cached_property
-    def shape(self) -> int:
-        """How the plan's outline lies, measured on the box around its outside walls."""
-        width, height = np.ptp(self.outline, axis=0)
-        if max(width, height) <= SQUARE * min(width, height):
-            return 1
-        if width >= ELONGATED * height:
-            return 2
-        if height >= ELONGATED * width:
-            return 3
-        return 0
 
     @cached_property
     def footprint(self):
@@ -358,6 +302,24 @@ class Facts:
         return [at for at, node in enumerate(self.record["nodes"]) if node["class"] in ROOMS]
 
     @cached_property
+    def rooms(self) -> list:
+        """The positions in the record of the plan's rooms as an apartment counts them, in its order: every
+        room node but the balconies. A balcony is never a room."""
+        return [room for room in self.room_nodes if self.record["nodes"][room]["class"] != "balcony"]
+
+    @cached_property
+    def room_openings(self) -> dict:
+        """How many openings of each class every room borders, by the room's position in the record: the
+        doors, windows and entrance its `borders` name. A door borders two rooms and counts for both."""
+        found = {room: Counter() for room in self.room_nodes}
+        for at, rooms in self.rooms_of.items():
+            kind = self.record["nodes"][at]["class"]
+            if kind in PLAN and kind not in WALLS:
+                for room in rooms:
+                    found.setdefault(room, Counter())[kind] += 1
+        return found
+
+    @cached_property
     def room_shapes(self) -> dict:
         """Every room as a polygon, by its position in the record: the area the walls it borders close."""
         nodes = self.record["nodes"]
@@ -376,7 +338,7 @@ class Facts:
         for at, node in enumerate(self.record["nodes"]):
             if node["class"] == "window":
                 for room in self.rooms_of.get(at, []):
-                    found.setdefault(room, []).append(self.facing(node["points"]))
+                    found.setdefault(room, []).append(self.facades[at])
         return found
 
     @cached_property

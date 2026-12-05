@@ -32,8 +32,8 @@ RECORD_FEATURE = {"nodes": List({"class": Value("string"), "points": List(List(V
 #: What stands for the image a set's model is shown, in its first question only, for the training code to
 #: replace by the image's features.
 IMAGE_TOKEN = "<image>"
-#: What stands for the record in the node and relationship captioning sets, in their first question only,
-#: for the training code to replace by the record's embeddings.
+#: What stands for the record in the node and relationship captioning sets and the QA set, in their first
+#: question only, for the training code to replace by the record's embeddings.
 RECORD_TOKEN = "<record>"
 
 #: Rows per row group, as `datasets` writes image datasets.

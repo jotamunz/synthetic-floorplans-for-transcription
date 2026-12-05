@@ -1,7 +1,12 @@
 {
+  "classes": {
+    "walls": ["outside wall", "inside wall", "outside wall segment", "inside wall segment"],
+    "openings": ["door", "window"],
+    "rooms": ["living", "kitchen", "bedroom", "bathroom", "storage", "balcony"],
+    "furniture": ["bed", "nightstand", "wardrobe", "desk", "sofa", "armchair", "coffee table", "tv", "dining", "bistro", "counter", "sink", "hob", "fridge", "toilet", "basin", "bathtub", "shower", "washer", "shelves", "plant"]
+  },
   "plans": ["floor plan", "floorplan", "plan", "layout", "apartment layout"],
   "directions": ["horizontal", "vertical"],
-  "shapes": ["", "square", "wide", "tall"],
   "rows": ["", "top", "bottom"],
   "columns": ["", "left", "right"],
   "regions": {
@@ -16,7 +21,6 @@
     "short_names": ["the {side} facade", "the facade facing the {side}"]
   },
   "count_in_plan": {
-    "classes": ["outside wall", "inside wall", "outside wall segment", "inside wall segment", "door", "window"],
     "questions": [
       "How many {plural} are there in the {plan}?",
       "How many {plural} does the {plan} have?",
@@ -30,7 +34,6 @@
     }
   },
   "exists_in_region": {
-    "classes": ["door", "window", "outside door"],
     "questions": [
       "Is there {a_singular} in {region}?",
       "Are there any {plural} in {region}?",
@@ -41,20 +44,7 @@
       "no": "No, there is no {singular} in {region}."
     }
   },
-  "exists_on_facade": {
-    "classes": ["window", "outside door"],
-    "questions": [
-      "Is there {a_singular} on {facade}?",
-      "Are there any {plural} on {facade}?",
-      "Does {facade} have {a_singular}?"
-    ],
-    "answers": {
-      "yes": "Yes, there is {a_singular} on {facade}.",
-      "no": "No, there is no {singular} on {facade}."
-    }
-  },
   "count_in_region": {
-    "classes": ["door", "window"],
     "questions": [
       "How many {plural} are there in {region}?",
       "How many {plural} does {region} have?",
@@ -66,8 +56,7 @@
       "many": "There are {count} {plural} in {region}."
     }
   },
-  "count_on_facade": {
-    "classes": ["window"],
+  "count_windows_on_facade": {
     "questions": [
       "How many {plural} are there on {facade}?",
       "How many {plural} does {facade} have?",
@@ -79,8 +68,7 @@
       "many": "There are {count} {plural} on {facade}."
     }
   },
-  "count_by_direction": {
-    "classes": ["outside wall", "inside wall", "outside wall segment", "inside wall segment", "door", "window"],
+  "count_structures_by_direction": {
     "questions": [
       "How many {direction} {plural} are there in the {plan}?",
       "How many {direction} {plural} does the {plan} have?",
@@ -92,7 +80,7 @@
       "many": "There are {count} {direction} {plural} in the {plan}."
     }
   },
-  "count_rooms": {
+  "count_total_rooms": {
     "questions": [
       "How many {plural} are there in the {plan}?",
       "How many {plural} does the {plan} have?",
@@ -103,8 +91,7 @@
       "many": "There are {count} {plural} in the {plan}."
     }
   },
-  "compare_class_counts": {
-    "pairs": [["window", "door"], ["inside wall", "outside wall"], ["window", "outside wall"], ["door", "inside wall"]],
+  "compare_openings_in_plan": {
     "questions": [
       "Are there more {first} or {second} in the {plan}?",
       "Does the {plan} have more {first} or more {second}?",
@@ -115,8 +102,7 @@
       "same": "There are as many {first} as {second} in the {plan}."
     }
   },
-  "compare_facade_class_counts": {
-    "classes": ["window"],
+  "compare_windows_between_facades": {
     "questions": [
       "On which facade of the {plan} are there more {plural}, {first} or {second}?",
       "Are there more {plural} on {first} or on {second} of the {plan}?",
@@ -127,8 +113,7 @@
       "same": "There are as many {plural} on {first} as on {second} of the {plan}."
     }
   },
-  "compare_region_class_counts": {
-    "classes": ["door", "window"],
+  "compare_openings_between_regions": {
     "questions": [
       "In which part of the {plan} are there more {plural}, {first} or {second}?",
       "Are there more {plural} in {first} or in {second} of the {plan}?",
@@ -139,8 +124,7 @@
       "same": "There are as many {plural} in {first} as in {second} of the {plan}."
     }
   },
-  "most_on_facade": {
-    "classes": ["window"],
+  "most_windows_on_facade": {
     "questions": [
       "Which facade of the {plan} has the most {plural}?",
       "On which facade of the {plan} are there the most {plural}?"
@@ -152,8 +136,7 @@
       "none": "There are no {plural} on any facade of the {plan}."
     }
   },
-  "most_in_region": {
-    "classes": ["door", "window"],
+  "most_opening_in_region": {
     "questions": [
       "Which quarter of the {plan} has the most {plural}?",
       "In which quarter of the {plan} are there the most {plural}?"
@@ -176,8 +159,7 @@
       "middle": "The {singular} is on {facade} and lies near the middle of the {plan}."
     }
   },
-  "compare_class_counts_difference": {
-    "pairs": [["window", "door"], ["inside wall", "outside wall"], ["window", "outside wall"], ["door", "inside wall"]],
+  "difference_openings_in_plan": {
     "questions": [
       "How many more {first} than {second} does the {plan} have?",
       "How many more {first} than {second} are there in the {plan}?",
@@ -189,8 +171,7 @@
       "same": "The {plan} has as many {first} as {second}."
     }
   },
-  "compare_direction_counts": {
-    "classes": ["outside wall", "inside wall", "door", "window"],
+  "compare_structures_by_direction": {
     "questions": [
       "Are there more {first} or {second} {plural} in the {plan}?",
       "Does the {plan} have more {first} or more {second} {plural}?",
@@ -201,46 +182,7 @@
       "same": "There are as many {first} {plural} as {second} ones in the {plan}."
     }
   },
-  "fewest_on_facade": {
-    "classes": ["window"],
-    "questions": [
-      "Which facade of the {plan} has the fewest {plural}?",
-      "On which facade of the {plan} are there the fewest {plural}?"
-    ],
-    "answers": {
-      "one": "{places} of the {plan} has the fewest {plural}.",
-      "shared": "{places} of the {plan} share the fewest {plural}, as many on each.",
-      "all": "Every facade of the {plan} has the same number of {plural}.",
-      "none": "There are no {plural} on any facade of the {plan}."
-    }
-  },
-  "fewest_in_region": {
-    "classes": ["door", "window"],
-    "questions": [
-      "Which quarter of the {plan} has the fewest {plural}?",
-      "In which quarter of the {plan} are there the fewest {plural}?"
-    ],
-    "answers": {
-      "one": "{places} of the {plan} has the fewest {plural}.",
-      "shared": "{places} of the {plan} share the fewest {plural}, as many in each.",
-      "all": "Every quarter of the {plan} has the same number of {plural}.",
-      "none": "There are no {plural} in any quarter of the {plan}."
-    }
-  },
-  "plan_shape": {
-    "questions": [
-      "What shape is the {plan}?",
-      "Is the {plan} wide, tall or roughly square?",
-      "How is the outline of the {plan} proportioned?"
-    ],
-    "answers": {
-      "square": "The {plan} is roughly square.",
-      "wide": "The {plan} is wider than it is tall.",
-      "tall": "The {plan} is taller than it is wide."
-    }
-  },
-  "entrance_wall_has_class": {
-    "classes": ["window"],
+  "exists_window_in_entrance_wall": {
     "questions": [
       "Is there {a_singular} in the same wall as the {entrance}?",
       "Does the wall with the {entrance} have {a_singular}?",
@@ -282,45 +224,33 @@
       }
     }
   },
-  "count_wall_with_class": {
-    "holders": {
-      "outside wall": ["window"],
-      "outside wall segment": ["window"],
-      "inside wall": ["door"],
-      "inside wall segment": ["door"]
-    }
-  },
-  "count_room_with_class": {"classes": ["window"]},
-  "room_class_count": {
-    "classes": ["door", "window"],
-    "rooms": {
-      "entrance": ["the room with the {entrance}", "the room the {entrance} opens into"]
+  "count_windows_in_room": {
+    "questions": {
+      "one": [
+        "How many {plural} does the {room} have?",
+        "How many {plural} are there in the {room}?",
+        "Count the {plural} of the {room}."
+      ],
+      "several": [
+        "How many {plural} do the {rooms} have in total?",
+        "How many {plural} are there in the {rooms} altogether?",
+        "Count the {plural} of all the {rooms}."
+      ]
     },
-    "questions": [
-      "How many {plural} does {room} have?",
-      "How many {plural} are there in {room}?",
-      "Count the {plural} of {room} in the {plan}."
-    ],
     "answers": {
-      "none": "{room} has no {plural}.",
-      "one": "{room} has 1 {singular}.",
-      "many": "{room} has {count} {plural}."
+      "one": {
+        "none": "The {room} has no {plural}.",
+        "one": "The {room} has 1 {singular}.",
+        "many": "The {room} has {count} {plural}."
+      },
+      "several": {
+        "none": "The {rooms} have no {plural}.",
+        "one": "The {rooms} have 1 {singular} between them.",
+        "many": "The {rooms} have {count} {plural} in total."
+      }
     }
   },
-  "count_rooms_with_class_on_facade": {
-    "classes": ["window"],
-    "questions": [
-      "How many {rooms} {having} on {facade}?",
-      "Count the {rooms} that {having} on {facade}."
-    ],
-    "answers": {
-      "none": "No {room} {has} on {facade}.",
-      "one": "Only 1 {room} {has} on {facade}.",
-      "many": "{count} {rooms} {having} on {facade}."
-    }
-  },
-  "compare_class_counts_in_region": {
-    "pairs": [["window", "door"]],
+  "compare_openings_in_region": {
     "questions": [
       "Are there more {first} or {second} in {region}?",
       "Does {region} have more {first} or more {second}?",
@@ -329,32 +259,6 @@
     "answers": {
       "more": "There are more {more} than {fewer} in {region}.",
       "same": "There are as many {first} as {second} in {region}."
-    }
-  },
-  "most_in_region_by_direction": {
-    "classes": ["door", "window"],
-    "questions": [
-      "Which quarter of the {plan} has the most {plural}?",
-      "In which quarter of the {plan} are there the most {plural}?"
-    ],
-    "answers": {
-      "one": "{places} of the {plan} has the most {plural}.",
-      "shared": "{places} of the {plan} share the most {plural}, as many in each.",
-      "all": "Every quarter of the {plan} has the same number of {plural}.",
-      "none": "There are no {plural} in any quarter of the {plan}."
-    }
-  },
-  "fewest_in_region_by_direction": {
-    "classes": ["door", "window"],
-    "questions": [
-      "Which quarter of the {plan} has the fewest {plural}?",
-      "In which quarter of the {plan} are there the fewest {plural}?"
-    ],
-    "answers": {
-      "one": "{places} of the {plan} has the fewest {plural}.",
-      "shared": "{places} of the {plan} share the fewest {plural}, as many in each.",
-      "all": "Every quarter of the {plan} has the same number of {plural}.",
-      "none": "There are no {plural} in any quarter of the {plan}."
     }
   },
   "count_outline_corners": {
