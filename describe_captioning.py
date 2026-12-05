@@ -32,10 +32,10 @@ def describe(shards: list) -> dict:
                     if turn["from"] == "gpt":
                         answers.add(turn["value"])
                         continue
-                    entity = re.search(r"\b([ER])(\d+)\b", turn["value"])
+                    entity = re.search(r"\b([NR])(\d+)\b", turn["value"])
                     if not entity:
                         asked["plan"] += 1
-                    elif entity[1] == "E":
+                    elif entity[1] == "N":
                         asked["node"] += 1
                     else:
                         asked[f"relationship: {row['record']['relationships'][int(entity[2])]['type']}"] += 1

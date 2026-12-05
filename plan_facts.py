@@ -71,9 +71,10 @@ ROOMS = ("living", "kitchen", "bedroom", "bathroom", "storage", "balcony")
 class Entity:
     """A node of the record, or a wall as the drawing shows it, with the way it runs and where it lies. Its
     kind is its class as the record names it: a node of class 'outside wall' is a segment, an entity of
-    `Facts.walls` of that kind the whole wall."""
+    `Facts.walls` of that kind the whole wall. A room or an item of furniture runs no way: its direction
+    is None."""
     kind: str
-    direction: int
+    direction: int | None
     row: int
     column: int
 
@@ -135,8 +136,26 @@ class Facts:
 
     @cached_property
     def entities(self) -> list:
-        """Every node, in the record's order; a wall's is a wall segment."""
-        return [self.entity(node["class"], node["points"]) for node in self.record["nodes"]]
+        """Every node, in the record's order; a wall's is a wall segment. Only the plan's walls and openings
+        run a way. An item of furniture lies where its box does. A room, which has no points, lies where
+        the middle of `room_boxes` does: rooms are large, and placed by all of their box few would be
+        clearly on a side. A room that borders nothing lies nowhere in particular."""
+        low, high = self.bounds
+        found = []
+        for at, node in enumerate(self.record["nodes"]):
+            if node.get("points") is None:
+                box = self.room_boxes.get(at)
+                if box is None:
+                    found.append(Entity(node["class"], None, 0, 0))
+                else:
+                    (x0, y0), (x1, y1) = box
+                    middle_x, middle_y = (x0 + x1) / 2, (y0 + y1) / 2
+                    found.append(Entity(node["class"], None, side(middle_y, middle_y, low[1], high[1]),
+                                        side(middle_x, middle_x, low[0], high[0])))
+                continue
+            entity = self.entity(node["class"], node["points"])
+            found.append(entity if node["class"] in PLAN else Entity(entity.kind, None, entity.row, entity.column))
+        return found
 
     @cached_property
     def walls(self) -> list:
@@ -318,6 +337,20 @@ class Facts:
                 piece, room = relationship["nodes"]
                 found.setdefault(piece, []).append(room)
         return found
+
+    @cached_property
+    def room_boxes(self) -> dict:
+        """The box around the walls and openings every room borders, as its lowest and highest corner, by
+        the room's position in the record; a room that borders none is left out. Unlike `room_shapes`, it
+        needs no closed outline, so a predicted room whose walls do not close still has one."""
+        nodes = self.record["nodes"]
+        points = {}
+        for piece, rooms in self.rooms_of.items():
+            if nodes[piece]["class"] not in PLAN or nodes[piece].get("points") is None:
+                continue
+            for room in rooms:
+                points.setdefault(room, []).extend(nodes[piece]["points"])
+        return {room: (np.min(found, axis=0).tolist(), np.max(found, axis=0).tolist()) for room, found in points.items()}
 
     @cached_property
     def room_nodes(self) -> list:

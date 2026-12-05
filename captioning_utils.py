@@ -15,6 +15,7 @@ import io
 import json
 import multiprocessing
 import random
+import re
 from pathlib import Path
 from typing import Callable
 
@@ -28,9 +29,12 @@ from PIL import Image
 RECORD_FEATURE = {"nodes": List({"class": Value("string"), "points": List(List(Value("float64")))}),
                   "relationships": List({"type": Value("string"), "nodes": List(Value("int64"))})}
 
-#: What stands for what a set's model is shown, in its first question only: the same token in every set,
-#: for the training code to replace by the image's features, the record's embeddings or whatever goes there.
+#: What stands for the image a set's model is shown, in its first question only, for the training code to
+#: replace by the image's features.
 IMAGE_TOKEN = "<image>"
+#: What stands for the record in the node and relationship captioning sets, in their first question only,
+#: for the training code to replace by the record's embeddings.
+RECORD_TOKEN = "<record>"
 
 #: Rows per row group, as `datasets` writes image datasets.
 ROW_GROUP = 100
@@ -69,16 +73,21 @@ def stored_record(record: dict) -> dict:
     return {"nodes": record["nodes"], "relationships": record["relationships"]}
 
 
+def articles(text: str) -> str:
+    """'a' before a vowel made 'an', wherever the words put together set one there; not before 'one'."""
+    return re.sub(r"\b([aA]) (?=[aeiou])(?!one\b|one-)", r"\1n ", text)
+
+
 def entity_conversation(rng: random.Random, prompts: list, labels: list, questions: int,
                         answer: Callable[[int], str]) -> list:
     """Questions about `questions` of the `labels`, picked at random in the order they are picked, each
-    answered by `answer` of its position. Only the first question holds `IMAGE_TOKEN`, as LLaVA names its
+    answered by `answer` of its position. Only the first question holds `RECORD_TOKEN`, as LLaVA names its
     image once."""
     turns = []
     for at in rng.sample(range(len(labels)), min(questions, len(labels))):
         asked = rng.choice(prompts).format(label=labels[at])
         if turns:
-            asked = asked.replace(IMAGE_TOKEN, "").strip()
+            asked = asked.replace(RECORD_TOKEN, "").strip()
         turns += [{"from": "human", "value": asked}, {"from": "gpt", "value": answer(at)}]
     return turns
 

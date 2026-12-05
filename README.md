@@ -94,11 +94,11 @@ classes, which every set shares, in `captioning_config/shared_vocabulary.json`.
 ### Node captioning
 
 The same plans, each with its whole record and a conversation of questions about ten of its nodes,
-picked at random by seed. The record's order names them `E0`, `E1`, …, and `<image>` stands in the first
-question only. A node is answered by which way it runs, its class and the sides of the plan it is
-clearly on. See [its card](dataset_cards/synthetic-floorplans-node-captioning.md).
+picked at random by seed. The record's order names them `N0`, `N1`, …, and `<record>` stands in the first
+question only. A node is answered by its class, which way it runs (walls and openings only) and the
+sides of the plan it is clearly on, a room by the middle of the walls and openings it borders. See [its card](dataset_cards/synthetic-floorplans-node-captioning.md).
 
-> What is E7? → a horizontal external wall segment at the top right of the apartment layout
+> What is N7? → a horizontal external wall segment at the top right of the apartment layout
 
 ```
 ./build_node_captioning.sh ./predicted ./node-captioning
@@ -108,10 +108,13 @@ clearly on. See [its card](dataset_cards/synthetic-floorplans-node-captioning.md
 
 The same plans, each with its whole record and a conversation of questions about ten of its
 relationships, picked at random by seed. The record's order names them `R0`, `R1`, …, and a relationship
-is answered by the two nodes it links, in either order. See
-[its card](dataset_cards/synthetic-floorplans-relationship-captioning.md).
+is answered by the two nodes it links, in either order: walls `joined`, continuing one another in a line or
+meeting at an angle, an opening `in` its wall, or a wall or window that `borders` a room and a door that
+opens into it. See [its card](dataset_cards/synthetic-floorplans-relationship-captioning.md).
 
-> What is R16? → E5 and E27 are connected
+> What is R16? → N5 and N27 are connected
+>
+> What is R7? → N12 opens into N45
 
 ```
 ./build_relationship_captioning.sh ./predicted ./relationship-captioning
@@ -122,7 +125,7 @@ Both are built from predicted records: a transcribing model's output, a folder p
 dataset, `{part}_labels.jsonl`, and draws them, `{part}_images.npy`, so that the drawing shows the
 record the rows hold. Its furniture is drawn from the predicted nodes, in the look and scale of the
 true plan of the same seed, read from the dataset the model read (`furnish_predicted.py`). The records
-are otherwise kept as the model wrote them, so that `E` and `R` are the rows of their embeddings; and
+are otherwise kept as the model wrote them, so that `N` and `R` are the rows of their embeddings; and
 every set reads a true record the same way, its furniture among its nodes, after the plan's
 (`captioning_utils.as_predicted`):
 

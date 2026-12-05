@@ -24,11 +24,10 @@ the true ones, with their rooms and furniture.
 """
 
 import random
-import re
 
 from datasets import Features, Image as ImageFeature, List, Value
 
-from captioning_utils import RECORD_FEATURE, config, conversation_only, parse_args, write_split
+from captioning_utils import RECORD_FEATURE, articles, config, conversation_only, parse_args, write_split
 from plan_facts import ENTRANCE, ROOMS, Facts
 
 #: The questions and the words a caption is made of (see the module's description).
@@ -200,11 +199,6 @@ def caption(record: dict) -> str:
         nth = seen[kind] = seen.get(kind, -1) + 1
         sentences.append(room_sentence(rng, names, facts, room, nth, kinds.count(kind)))
     return " ".join(articles(sentence[0].upper() + sentence[1:] + ".") for sentence in sentences)
-
-
-def articles(text: str) -> str:
-    """'a' before a vowel made 'an', wherever the words put together set one there; not before 'one'."""
-    return re.sub(r"\b([aA]) (?=[aeiou])(?!one\b|one-)", r"\1n ", text)
 
 
 def conversation(record: dict) -> list:

@@ -1,26 +1,44 @@
 {
   "prompts": [
-    "<image>\nWhat is {label}?",
-    "What is {label}?\n<image>",
-    "<image>\nDescribe {label}.",
-    "Describe {label}.\n<image>",
-    "<image>\nWhat does {label} represent?",
-    "What does {label} represent?\n<image>"
+    "<record>\nWhat is {label}?",
+    "What is {label}?\n<record>",
+    "<record>\nDescribe {label}.",
+    "Describe {label}.\n<record>",
+    "<record>\nWhat does {label} represent?",
+    "What does {label} represent?\n<record>"
   ],
   "answer": "a {direction} {kind} at the {position} of the {plan}",
   "unplaced_answer": "a {direction} {kind} in the {plan}",
+  "undirected_answer": "a {kind} at the {position} of the {plan}",
+  "undirected_unplaced_answer": "a {kind} in the {plan}",
   "relationships": {
     "joined": [
       {"templates": ["{a} {verb} {b}", "{b} {verb} {a}"],
-       "verbs": ["is joined to", "is connected to", "is attached to", "is linked to"]},
+       "verbs": ["meets", "is connected to", "is joined to"]},
       {"templates": ["{a} and {b} {verb}", "{b} and {a} {verb}"],
-       "verbs": ["are joined", "are connected", "are attached", "are linked"]}
+       "verbs": ["meet", "are connected", "are joined"]}
+    ],
+    "continues": [
+      {"templates": ["{a} {verb} {b}", "{b} {verb} {a}"],
+       "verbs": ["continues", "carries on from", "extends"]}
     ],
     "in": [
       {"templates": ["{a} {verb} {b}"],
        "verbs": ["is in", "is placed in", "is located in", "sits in", "stands in"]},
       {"templates": ["{b} {verb} {a}"],
        "verbs": ["contains", "holds", "includes"]}
+    ],
+    "borders": [
+      {"templates": ["{a} {verb} {b}"],
+       "verbs": ["borders", "lies on the edge of", "lines", "runs along", "forms part of the boundary of"]},
+      {"templates": ["{b} {verb}"],
+       "verbs": ["is bordered by {a}", "is bounded by {a}", "is lined by {a}", "has {a} on its boundary"]}
+    ],
+    "opens": [
+      {"templates": ["{a} {verb} {b}"],
+       "verbs": ["opens into", "opens onto", "leads into", "leads to"]},
+      {"templates": ["{b} {verb} {a}"],
+       "verbs": ["is entered through", "is reached through"]}
     ]
   },
   "directions": [

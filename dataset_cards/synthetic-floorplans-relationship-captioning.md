@@ -26,10 +26,10 @@ configs:
 
 # Synthetic Floor Plans Relationship Captioning
 
-Generated floor plans with multi-turn conversations about single relationships of their records: which
-two nodes a labelled relationship links, and how. The set is meant for aligning the relationship
-embeddings of a record decoder with a language model, and uses LLaVA's conversation format, its
-`<image>` token standing for the record.
+Generated floor plans of furnished flats with multi-turn conversations about single relationships of
+their records: which two nodes a labelled relationship links, and how. The set is meant for aligning the relationship
+embeddings of a record decoder with a language model, and uses LLaVA's conversation format with a
+`<record>` token in place of `<image>`.
 
 The plans are fresh ones from the generator of
 [synthetic-floorplans-for-transcription](https://huggingface.co/datasets/benikm91/synthetic-floorplans-for-transcription).
@@ -73,19 +73,18 @@ plans[3]["conversations"]  # ten questions and their answers
  "image": "<PNG>",
  "record": {"nodes": ["…"], "relationships": ["…"]},
  "conversations": [
-   {"from": "human", "value": "What is R16?\n<image>"},
-   {"from": "gpt", "value": "E5 and E27 are connected"},
+   {"from": "human", "value": "What is R16?\n<record>"},
+   {"from": "gpt", "value": "N5 and N27 are connected"},
    {"from": "human", "value": "What does R60 represent?"},
-   {"from": "gpt", "value": "E11 holds E41"},
+   {"from": "gpt", "value": "N11 holds N41"},
    {"from": "human", "value": "What does R7 represent?"},
-   {"from": "gpt", "value": "E29 and E2 are joined"}]}
+   {"from": "gpt", "value": "N45 is bordered by N12"}]}
 ```
 
-`R{j}` is relationship `j` of the row's `record`, and `E{i}` in an answer is node `i`. The labels are not
+`R{j}` is relationship `j` of the row's `record`, and `N{i}` in an answer is node `i`. The labels are not
 stored, because the record's order defines them: a decoder that writes relationships and their
-embeddings in that order can match `R{j}` directly to its text and its embedding. `<image>` is a
-placeholder for the training code to fill, the same token in every set whatever stands in its place:
-**the rows hold the record itself but no embeddings**.
+embeddings in that order can match `R{j}` directly to its text and its embedding. `<record>` is a
+placeholder for the training code to fill: **the rows hold the record itself but no embeddings**.
 
 ## The record
 
@@ -97,11 +96,16 @@ nodes their answers name. Its drawing and answers follow from that record alone.
  "relationships": [{"type": "joined", "nodes": [0, 1]}, "…"]}
 ```
 
-- A **node** has a class (`outside wall`, `inside wall`, `door`, `outside door` or `window`) and the two
-  ends of its segment, in pixels of the image, x from the left and y from the top.
+- A **node** has a class and its points, in pixels of the image, x from the left and y from the top.
+  The plan's own nodes come first: walls and openings (`outside wall`, `inside wall`, `door`,
+  `outside door`, `window`), each the two ends of its segment. Then its rooms (`living`, `kitchen`,
+  `bedroom`, `bathroom`, `storage`, `balcony`), which have no points (`null`). Then its furniture (`bed`,
+  `sofa`, `toilet` …), each the corners of the box of its ink.
 - A **relationship** has a type and the two nodes it links, as positions in `nodes`. `joined` links two
-  wall segments that share an end, and `in` links an opening to the wall segment it stands in, opening
-  first.
+  wall segments that share an end, `in` links an opening to the wall segment it stands in, opening
+  first, and `borders` links a wall segment or opening to a room beside it, room second. An inside wall
+  or a door borders two rooms, an outside wall, a window or the entrance one. Furniture has no
+  relationships.
 
 The format is the one of
 [synthetic-floorplans-for-transcription](https://huggingface.co/datasets/benikm91/synthetic-floorplans-for-transcription),
@@ -110,26 +114,38 @@ whose card describes it in full.
 ## Conversations
 
 Each conversation asks about 10 relationships, picked at random from the plan's relationships; a plan
-with fewer, such as a single room, is asked about all of them. A true record has about 60 relationships on
-average, and on the validation split 78% of the questions are about `joined` relationships and 22% about
-`in`. No relationship is asked about twice in a conversation. The picks and all word choices come from a
+with fewer is asked about all of them. A record has about 120 relationships on average, from 14 to about
+200. On the validation split, 50% of the relationships are `borders`, 39% `joined` and 11% `in`, and the
+questions follow about the same mix. No relationship is asked about twice in a conversation. The picks and all word choices come from a
 random generator seeded by the plan, so a plan always gets the same conversation.
 
-The questions are "What is R14?", "Describe R14." and "What does R14 represent?". `<image>` appears
-once, in the first question, before or after the text, and later questions leave it out, as LLaVA does.
+The questions are "What is R14?", "Describe R14." and "What does R14 represent?". `<record>` appears
+once, in the first question, before or after the text, and later questions leave it out, as LLaVA does
+with `<image>`.
 
 ## Answers
 
-An answer names the two nodes a relationship links. Which order the nodes appear in varies:
+An answer names the two nodes a relationship links. Its wording follows what the relationship is, and
+which order the nodes appear in varies:
 
 | type | meaning | forms |
 |---|---|---|
-| `joined` | Two wall segments share an end. | E3 is joined to E7 · E7 is linked to E3 · E3 and E7 are connected |
-| `in` | An opening stands in a wall segment. | E41 is in E3 · E41 sits in E3 · E3 contains E41 |
+| `joined`, in one line | Two wall segments share an end and run on in the same direction. | N8 continues N3 · N3 carries on from N8 · N8 extends N3 |
+| `joined`, at an angle | Two wall segments share an end and turn. | N3 meets N7 · N7 is connected to N3 · N3 and N7 are joined |
+| `in` | An opening stands in a wall segment. | N41 is in N3 · N41 sits in N3 · N3 contains N41 |
+| `borders`, a door or the entrance | The door opens into the room. | N12 opens into N44 · N12 leads to N44 · N44 is entered through N12 |
+| `borders`, a wall segment or window | It lies on the edge of the room. | N3 borders N44 · N3 runs along N44 · N44 is lined by N3 · N44 has N3 on its boundary |
 
-For `joined`, both orders say the same thing, so the nodes appear in either order. For `in`, the
-sentence always keeps its meaning: the opening is in the wall segment, and the wall segment contains the
-opening.
+The generator joins two wall segments exactly where they share an end, and ends a wall wherever another
+meets it. So two segments in one line are only ever joined where a third comes in, at a T or a cross;
+on the validation records about a quarter of the `joined` relationships are in one line. Whether they
+are is read from the record's points, allowing a predicted segment to be tilted by up to about 6°. About
+a fifth of the `borders` relationships are a door's or the entrance's.
+
+For `joined`, both orders say the same thing, so the nodes appear in either order. For `in` and
+`borders`, the sentence always keeps its meaning: the opening is in the wall segment and the wall
+segment contains it; the wall segment or opening borders the room and the room is bordered by it, and a
+door opens into the room and the room is entered through it.
 
 ## Splits
 
@@ -148,7 +164,9 @@ so a model trained on that dataset has not seen these plans.
 - Answers say what the record says, not what the original plan holds. In a set built from predictions,
   an error of the prediction shows in the image and the answers alike, so they stay consistent with
   each other but can differ from the original plan. A tilted segment, which only a prediction holds,
-  is drawn tilted.
+  is drawn tilted. A predicted relationship can be wrong in kind as well, such as a node joined to
+  itself or a `borders` relationship to something other than a room, and it is answered as the record
+  holds it.
 - The shares quoted on this card were measured on true records. Predicted records can differ, and a
   model that writes no relationships gives this set nothing to ask about.
 - An answer names node labels only, and does not say what the two nodes are; the node captioning set
@@ -166,23 +184,17 @@ conversations. A seed always gives the same plan. Questions and
 words are in `captioning_config/entity_vocabulary.json`.
 
 ```bash
-uv run create_synthetic_records.py --output-dir ./plans --split val --first-seed 4000000 --count 5000
-uv run create_synthetic_records.py --output-dir ./plans --split test --first-seed 5000000 --count 5000
-for part in 0 1 2 3; do
-    uv run create_synthetic_records.py --output-dir ./plans --split "train-0$part" --first-seed $((3000000 + part * 50000)) --count 50000
-done
-for split in val test train-00 train-01 train-02 train-03; do
-    uv run draw_records.py --dataset-dir ./plans --split "$split"
-done
+./build_synthetic.sh ./plans 256 4
 ```
 
 The model transcribes the drawings and writes its records to a folder per part, `val/`, `train-00/` …,
 each with a `predicted_records.jsonl` of one plan per line, its `seed`, `nodes` and `relationships`, in the
-format of the plans' own. `build_predicted.sh` lays them out as the plans are and draws them, and the
-set is built from them:
+format of the plans' own, the furniture among the nodes. `build_predicted.sh` lays them out as the
+plans are and draws them, the furniture in the look of the true plan of the same seed, and the set is
+built from them:
 
 ```bash
-./build_predicted.sh ./predictions ./predicted
+./build_predicted.sh ./predictions ./plans ./predicted
 ./build_relationship_captioning.sh ./predicted ./relationship-captioning
 ```
 

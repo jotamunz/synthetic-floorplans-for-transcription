@@ -1,11 +1,12 @@
 """The node captioning set of a split, in the conversation format of LLaVA and stored as a Hugging Face
 dataset: per plan its id, its image (an `Image` feature, the PNG inside the row), its record and one
 conversation of questions about some of its nodes, each answered by the node's class, which way it runs
-and the sides of the plan it is clearly on.
+(walls and openings only) and the sides of the plan it is clearly on; a room, which has no points, by the
+middle of what it borders.
 
-The nodes are labelled `E0`, `E1`, … in the record's order. A conversation asks about `QUESTIONS` of them,
+The nodes are labelled `N0`, `N1`, … in the record's order. A conversation asks about `QUESTIONS` of them,
 picked at random from the plan's seed, in the order they are picked; the record is named once, by
-`<image>` in the first question. The questions and the words of the answers are in
+`<record>` in the first question. The questions and the words of the answers are in
 `captioning_config/entity_vocabulary.json`, which the relationship captioning set shares. Which way a
 node runs and where it lies is worked out in `plan_facts.py`.
 
@@ -19,7 +20,7 @@ import random
 
 from datasets import Features, Image as ImageFeature, List, Value
 
-from captioning_utils import RECORD_FEATURE, config, conversation_only, entity_conversation, parse_args, write_split
+from captioning_utils import RECORD_FEATURE, articles, config, conversation_only, entity_conversation, parse_args, write_split
 from plan_facts import Entity, Facts
 
 #: The questions, each with a place for the label it asks about and with the record before or after it,
@@ -41,19 +42,21 @@ SCHEMA = FEATURES.arrow_schema
 
 
 def labels(record: dict) -> list:
-    """'E0', 'E1', …: a label for every node of the record, in its order."""
-    return [f"E{at}" for at in range(len(record["nodes"]))]
+    """'N0', 'N1', …: a label for every node of the record, in its order."""
+    return [f"N{at}" for at in range(len(record["nodes"]))]
 
 
 def answer(rng: random.Random, entity: Entity) -> str:
     """'a horizontal window at the top left of the floor plan', 'a vertical doorway at the bottom of the
-    layout', 'a horizontal partition wall segment in the floorplan' …: only the sides it is clearly on are
-    named."""
+    layout', 'a horizontal partition wall segment in the floorplan', 'a bed at the top right of the layout',
+    'a bedroom at the top left of the floor plan' …: only the sides it is clearly on are named, and the way
+    it runs only for a wall or an opening."""
     position = " ".join(f"{rng.choice(VOCABULARY['rows'][entity.row])} {rng.choice(VOCABULARY['columns'][entity.column])}".split())
-    template = VOCABULARY["answer"] if position else VOCABULARY["unplaced_answer"]
-    return template.format(direction=rng.choice(VOCABULARY["directions"][entity.direction]),
-                           kind=rng.choice(CLASSES[entity.kind]["singular"]), position=position,
-                           plan=rng.choice(VOCABULARY["plans"]))
+    undirected = "undirected_" if entity.direction is None else ""
+    template = VOCABULARY[f"{undirected}answer" if position else f"{undirected}unplaced_answer"]
+    direction = "" if entity.direction is None else rng.choice(VOCABULARY["directions"][entity.direction])
+    return articles(template.format(direction=direction, kind=rng.choice(CLASSES[entity.kind]["singular"]),
+                                    position=position, plan=rng.choice(VOCABULARY["plans"])))
 
 
 def conversation(record: dict) -> list:
