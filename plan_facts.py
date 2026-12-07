@@ -30,6 +30,7 @@ a room node but never a room: `rooms`, and every question about rooms, leave it 
     facts.rooms                 # [42, 43, 44, 45], the rooms, balconies left out
     facts.room_openings[42]     # Counter({'door': 3, 'window': 2, 'outside door': 1}), the openings a room borders
     facts.entities[12].row      # 1, the top
+    facts.room_shares[44][1, 0] # 0.8, the share of a room's area in the top half
     facts.entrance              # 1, facing the bottom
     facts.facades[12]           # 2, on the left facade; None for a node in no facade
     facts.room_furniture[44]    # Counter({'nightstand': 2, 'bed': 1}), the furniture of a room
@@ -50,6 +51,10 @@ from shapely.geometry import LineString
 #: How far the central band reaches from the plan's middle along each axis, as a share of the plan's size
 #: along it. A node lies on a side only if all of it is past the band, so one crossing the middle does not.
 CLEAR = 0.1
+
+#: How much of a room's area lies in a part of the plan for it to be clearly in it; with no more than one
+#: less this there, it is clearly out. A room with a share between is partly there.
+ROOM_CLEAR = 0.75
 
 #: The class of the plan's entrance, and the classes of its walls.
 ENTRANCE = "outside door"
@@ -133,20 +138,11 @@ class Facts:
     def entities(self) -> list:
         """Every node, in the record's order; a wall's is a wall segment. Only the plan's walls and openings
         run a way. An item of furniture lies where its box does. A room, which has no points, lies where
-        the middle of `room_boxes` does: rooms are large, and placed by all of their box few would be
-        clearly on a side. A room that borders nothing lies nowhere in particular."""
-        low, high = self.bounds
+        `room_place` puts it."""
         found = []
         for at, node in enumerate(self.record["nodes"]):
             if node.get("points") is None:
-                box = self.room_boxes.get(at)
-                if box is None:
-                    found.append(Entity(node["class"], None, 0, 0))
-                else:
-                    (x0, y0), (x1, y1) = box
-                    middle_x, middle_y = (x0 + x1) / 2, (y0 + y1) / 2
-                    found.append(Entity(node["class"], None, side(middle_y, middle_y, low[1], high[1]),
-                                        side(middle_x, middle_x, low[0], high[0])))
+                found.append(Entity(node["class"], None, *self.room_place(at)))
                 continue
             entity = self.entity(node["class"], node["points"])
             found.append(entity if node["class"] in PLAN else Entity(entity.kind, None, entity.row, entity.column))
@@ -282,19 +278,20 @@ class Facts:
                 found.setdefault(piece, []).append(room)
         return found
 
-    @cached_property
-    def room_boxes(self) -> dict:
-        """The box around the walls and openings every room borders, as its lowest and highest corner, by
-        the room's position in the record; a room that borders none is left out. Unlike `room_shapes`, it
-        needs no closed outline, so a predicted room whose walls do not close still has one."""
-        nodes = self.record["nodes"]
-        points = {}
-        for piece, rooms in self.rooms_of.items():
-            if nodes[piece]["class"] not in PLAN or nodes[piece].get("points") is None:
-                continue
-            for room in rooms:
-                points.setdefault(room, []).extend(nodes[piece]["points"])
-        return {room: (np.min(found, axis=0).tolist(), np.max(found, axis=0).tolist()) for room, found in points.items()}
+    def room_place(self, room: int) -> tuple:
+        """Where a room lies, by its position in the record, as a row and a column: the quarter holding at
+        least `ROOM_CLEAR` of its area in `room_shares`; failing that, the half holding most of it, if at
+        least `ROOM_CLEAR`; failing that, nowhere in particular, as for a room whose walls close no area.
+        A room clearly in the top half and in the left half need not be clearly in the top left quarter,
+        so it is named by one half only."""
+        shares = self.room_shares.get(room)
+        if shares is None:
+            return 0, 0
+        quarters = [part for part in shares if all(part) and shares[part] >= ROOM_CLEAR]
+        if quarters:
+            return quarters[0]
+        halves = [part for part in shares if any(part) and not all(part) and shares[part] >= ROOM_CLEAR]
+        return max(halves, key=shares.get) if halves else (0, 0)
 
     @cached_property
     def room_nodes(self) -> list:
@@ -329,6 +326,19 @@ class Facts:
                 for room in rooms:
                     walls.setdefault(room, []).append(LineString(nodes[piece]["points"]))
         return {room: shapely.union_all(shapely.get_parts(shapely.polygonize(lines))) for room, lines in walls.items()}
+
+    @cached_property
+    def room_shares(self) -> dict:
+        """How much of every room's area lies in each part of the plan, by the room's position in the record
+        and the part's row and column, 0 for either: the share of its polygon in `room_shapes` on that side
+        of the plan's middle, with no central band. A room whose walls close no area is left out."""
+        (x0, y0), (x1, y1) = self.bounds
+        middle_x, middle_y = (x0 + x1) / 2, (y0 + y1) / 2
+        rows = {0: (y0, y1), 1: (y0, middle_y), 2: (middle_y, y1)}
+        columns = {0: (x0, x1), 1: (x0, middle_x), 2: (middle_x, x1)}
+        return {room: {(row, column): shape.intersection(shapely.box(left, top, right, bottom)).area / shape.area
+                       for row, (top, bottom) in rows.items() for column, (left, right) in columns.items()}
+                for room, shape in self.room_shapes.items() if shape.area > 0}
 
     @cached_property
     def room_windows(self) -> dict:

@@ -13,13 +13,14 @@ against it.
 """
 
 import random
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
 from itertools import combinations
 from typing import Any
 
 from captioning_utils import config
-from plan_facts import ENTRANCE, Entity, Facts
+from plan_facts import ENTRANCE, ROOM_CLEAR, Entity, Facts
 
 #: The groups of classes asked about; per family, or per wording several families share, its questions and
 #: the sentences of its answers; and what the plan is called.
@@ -185,9 +186,43 @@ def short_facade_names(rng: random.Random, facades: list) -> list:
     return [template.format(side=words["sides"][facade]) for facade in facades]
 
 
+def placement(facts: Facts, at: int, row: int, column: int) -> str:
+    """Where a node lies against a part of the plan: 'in' it clearly, 'out' of it clearly, or 'partly' there,
+    as the drawing shows it there in part. A room by the share of its area there (`ROOM_CLEAR`), partly
+    there when its walls close no area; any other node by its points, partly there when it is not clearly
+    in but some of it lies in the part or in the central band beside it."""
+    if facts.record["nodes"][at]["class"] in ROOMS:
+        shares = facts.room_shares.get(at)
+        if shares is None:
+            return "partly"
+        share = shares[row, column]
+        return "in" if share >= ROOM_CLEAR else "out" if share <= 1 - ROOM_CLEAR else "partly"
+    entity = facts.entities[at]
+    return "in" if in_region(entity, row, column) else "partly" if near_region(entity, row, column) else "out"
+
+
+def placements(facts: Facts, kind: str, row: int, column: int) -> Counter:
+    """How many nodes of a class lie in a part of the plan, out of it and partly there, as `placement` says."""
+    return Counter(placement(facts, at, row, column)
+                   for at, node in enumerate(facts.record["nodes"]) if node["class"] == kind)
+
+
 def count_in_region(facts: Facts, kind: str, row: int, column: int) -> int:
     """How many nodes of a class lie clearly in a part of the plan."""
-    return sum(entity.kind == kind and in_region(entity, row, column) for entity in facts.entities)
+    return placements(facts, kind, row, column)["in"]
+
+
+def clear_count(facts: Facts, kind: str, row: int, column: int) -> bool:
+    """Whether how many of a class lie in a part of the plan is clear from the drawing: none of them lie
+    partly there."""
+    return not placements(facts, kind, row, column)["partly"]
+
+
+def clear_exists(facts: Facts, kind: str, row: int, column: int) -> bool:
+    """Whether there being one of a class in a part of the plan is clear from the drawing: one lies clearly
+    in it, or none lie partly there."""
+    found = placements(facts, kind, row, column)
+    return found["in"] > 0 or not found["partly"]
 
 
 def count_on_facade(facts: Facts, kind: str, facade: int) -> int:
@@ -527,13 +562,15 @@ def count_in_plan_family(name: str, kinds: tuple) -> Family:
 
 
 def count_in_region_family(name: str, kinds: tuple, relations: int = 0) -> Family:
-    """How many of a class lie clearly in a half or a quarter of the plan, for each of `kinds`; a room lies
-    where the middle of its box does. Worded as `count_in_region` in the vocabulary. `relations` is 1 for
-    rooms, which have no points and lie where the walls and openings they `borders` do."""
+    """How many of a class lie clearly in a half or a quarter of the plan, for each of `kinds`, as `placement`
+    places them; not asked where any lies partly there, as the count would hang on where the drawing is
+    cut. Worded as `count_in_region` in the vocabulary. `relations` is 1 for rooms, which have no points
+    and lie where the walls they `borders` close their area."""
     return Family(name=name, operations=("count",), frame=("region",), relations=relations,
                   balance=("class",), bucket=count_bucket,
                   find_targets=lambda facts: [{"class": kind, "row": row, "column": column}
-                                              for kind in kinds for row, column in REGIONS],
+                                              for kind in kinds for row, column in REGIONS
+                                              if clear_count(facts, kind, row, column)],
                   compute_answer=lambda facts, target: count_in_region(facts, target["class"], target["row"],
                                                                        target["column"]),
                   phrase=lambda rng, target, count: phrase_count(
@@ -543,11 +580,14 @@ def count_in_region_family(name: str, kinds: tuple, relations: int = 0) -> Famil
 
 def exists_in_region_family(name: str, kinds: tuple, relations: int = 0) -> Family:
     """Whether there is one of a class in a half or a quarter of the plan, for each of `kinds`. Worded as
-    `exists_in_region` in the vocabulary. `relations` as `count_in_region_family` has it."""
+    `exists_in_region` in the vocabulary. Not asked where none lies clearly in it but one lies partly there,
+    as the drawing would show it there while the answer says there is none. `relations` as
+    `count_in_region_family` has it."""
     return Family(name=name, operations=("exist",), frame=("region",), relations=relations,
                   balance=("class",),
                   find_targets=lambda facts: [{"class": kind, "row": row, "column": column}
-                                              for kind in kinds for row, column in REGIONS],
+                                              for kind in kinds for row, column in REGIONS
+                                              if clear_exists(facts, kind, row, column)],
                   compute_answer=lambda facts, target: count_in_region(
                       facts, target["class"], target["row"], target["column"]) > 0,
                   phrase=lambda rng, target, exists: phrase_exists(

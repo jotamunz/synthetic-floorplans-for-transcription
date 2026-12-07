@@ -132,20 +132,18 @@ Only walls and openings run a way. A piece of furniture is named by its class an
 
 > a bed at the top right of the layout
 
-A room has no points. It is placed by the box around the walls and openings it borders (its `borders`
-relationships), which needs no closed outline. Rooms are large, so they are placed by the middle of
-that box rather than all of it: a room is on a side if the box's middle is past the central band. A room
-that borders nothing is named by its class alone:
+A room has no points. It is placed by its area: the area the walls it borders (its `borders`
+relationships) close, cut at the plain middle of the plan with no central band, as the QA set places it.
+A room is named at a quarter when at least 75% of its area lies there; otherwise at the half holding most
+of its area, if at least 75%; otherwise by its class alone. A room at least 75% in the top half and 75% in
+the left half can still have less than 75% in the top left quarter, so it is named by one half only. A
+room whose walls close no area, as a predicted room can have, is named by its class alone too:
 
 > a bedroom at the top left of the floor plan
 >
+> a bedroom at the top of the floor plan
+>
 > a bedroom in the floor plan
-
-On the validation plans, the box's middle lies inside the room for 98.6% of true rooms; the rest are
-L-shaped living rooms. Placed by the middle, 56% of true rooms name both axes, 37% one and 7% neither. In
-the predicted records, 11% of the rooms border nothing. For a room type a plan has once in both its true
-and predicted record, the predicted room is placed as the true one in 96% of cases, and on the opposite
-side of an axis in 0.4%.
 
 A side is named only when it is clear. Around the middle of the plan's outline lies a central band,
 reaching 10% of the plan's size to each side, along each axis. A node is on a side only if all of it is

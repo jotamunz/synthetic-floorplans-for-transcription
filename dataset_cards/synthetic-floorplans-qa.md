@@ -158,9 +158,15 @@ The questions share a few terms, each with one meaning across the set.
   top right, bottom left, bottom right), measured on the box around its outside walls. Around the middle
   lies a central band reaching 10% of the plan's size to each side, along each axis, and a node lies in a
   half only if all of it is past the band. So a door crossing the middle is in neither the left nor the
-  right half, and the counts of two opposite halves can add up to less than the plan's count. A piece of furniture lies
-  where its whole box does, as any node; a room, which has no points, where the middle of the box around
-  the walls and openings it borders does.
+  right half, and the counts of two opposite halves can add up to less than the plan's count. A piece of
+  furniture lies where its whole box does, as any node. A room, which has no points, lies where its area
+  does, the area the walls it borders close, cut at the plain middle with no band: it is clearly in a half
+  or quarter when at least 75% of its area lies there, and clearly out of it when at most 25% does.
+  Anything else lies **partly** there: a room with between 25% and 75% of its area there, a room whose
+  walls close no area, and a door, window or piece of furniture that is not clearly in a half or quarter
+  but lies in it in part or in the central band beside it. The drawing shows such a thing there in part,
+  so the region questions are not asked where it would make their answer unclear (see the
+  [notes](#notes-on-the-families)).
 - **Facades: where something faces.** A window, the entrance or an outside wall is on the facade it faces,
   the side of the plan where the outside is: top, bottom, left or right. Where a node lies and which way
   it faces are two different facts: an entrance in a facade set back into the plan can lie in the plan's
@@ -192,8 +198,8 @@ for every question of a family, relations can depend on its target.
   - **A whole wall is one relationship.** The record holds walls as segments, linked by `joined` where one
     carries on from another, so a question about walls as the drawing shows them follows `joined` once,
     and the same question about segments does not.
-  - **A room's position is one relationship.** A room node has no points; it lies where the walls and
-    openings it `borders` do.
+  - **A room's position is one relationship.** A room node has no points; it lies where the area the
+    walls it `borders` close does.
   - **Passing through a door is two relationships:** room, door and room are linked by two `borders`.
 
 ### Families
@@ -273,7 +279,8 @@ In the order of the table:
   `0`.
 - **`count_openings_in_region`**, **`count_rooms_in_region`** and **`count_furniture_in_region`** ask
   about doors and windows, the 6 kinds of room and the 21 classes of furniture, each in the 4 halves and
-  the 4 quarters.
+  the 4 quarters. They count what lies clearly in the region, and are not asked of a class and region
+  where anything of the class lies partly there, as the count would hang on where the drawing is cut.
 - **`compare_openings_in_region`**, **`most_opening_in_region`** and **`compare_openings_between_regions`**
   are not asked when every place they count has none of the class only because what the plan has of it
   lies in the central band beside those places: the drawing would show it there while the answer says
@@ -290,7 +297,10 @@ In the order of the table:
 - **`bedroom_has_bathroom`** is asked of a plan with a bedroom. A bedroom has its own bathroom when a door
   leads from it into a bathroom; the plan's other bathrooms open off the living room.
 - **`exists_room_in_region`** and **`exists_furniture_in_region`** ask about the 6 kinds of room and the 21
-  classes of furniture, each in the 4 halves and the 4 quarters.
+  classes of furniture, each in the 4 halves and the 4 quarters. The answer is `True` when one lies
+  clearly in the region. They are not asked when none does but one lies partly there, as the drawing would
+  show it there while the answer says there is none; so `False` means that nothing of the class lies in
+  the region even in part. A living room, large and often across the middle, is seldom asked about.
 - **`list_rooms_with_balcony`** lists one kind per room with a balcony, and its sentence names each kind
   by how many of the plan's rooms of it have one, so that it never has to tell rooms of a kind apart:
   "The living room and one of the bedrooms have a balcony."
@@ -327,7 +337,9 @@ so a model trained on that dataset has not seen these plans.
 - Answers are balanced only within a plan, among the targets a family asks about there. A family with a
   single target per class, such as `count_structures_in_plan` or `count_total_rooms`, is not balanced at all, and an answer
   rare across plans stays rare.
-- Regions are coarse, and a node near the middle of the plan is in no half or quarter on that axis.
+- Regions are coarse, and a node near the middle of the plan is in no half or quarter on that axis. The
+  region questions leave out what lies partly in a region, so a plan is asked fewer of them about large
+  rooms and the middle of the plan.
 - The plans are generated, and all their walls are horizontal or vertical.
 
 ## Regenerating
