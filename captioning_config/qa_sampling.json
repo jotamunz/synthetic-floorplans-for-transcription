@@ -35,6 +35,10 @@
     "list_furniture_in_unique_room": 1,
     "exists_room_in_region": 1,
     "exists_furniture_in_region": 1,
-    "entrance_location": 1
+    "locate_entrance": 1,
+    "list_adjacent_rooms": 1,
+    "list_rooms_on_facade": 1,
+    "locate_unique_room": 1,
+    "compare_unique_room_positions": 1
   }
 }

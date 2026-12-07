@@ -54,11 +54,13 @@ def without(group: tuple, *kinds: str) -> tuple:
 class Family:
     """A kind of question: what answering it takes, and three functions.
 
-    `operations` are what the answer computes, in order: `exist`, `count`, `shape`, `compare`, `extreme`,
-    `locate` or `list`, comparisons and extremes counting first, or measuring a size first, an area, a
-    height or a width, for `shape`. `frame` is the spatial filters it applies: `plan`
-    for the whole plan, `region` where something lies, `facade` where it faces, `direction` which way it
-    runs. `relations` is how many relationships of the record the answer follows, `in`, `joined` or
+    `operations` are what the answer computes, in the order it computes them, taken from: `exist`, `count`,
+    `shape` (measuring a size: an area, a height or a width), `locate`, `compare`, `extreme` and `list`.
+    `frame` is where the question looks, the places it names and keeps to: `plan` for the whole plan,
+    `region` where something lies, `facade` where it faces, `direction` which way it runs. `locate` is the
+    other way round: the answer says where something the question names lies, a region, a facade or a side
+    of another room; a question going through places it names, counting in each and picking one, frames
+    them and compares or takes the extreme instead. `relations` is how many relationships of the record the answer follows, `in`, `joined` or
     `borders`, counted as the record's tokens link its nodes, not as a person reads the drawing: what a
     node's class or points tell follows none, such as its count, its direction, where it lies or the facade
     it faces. A whole wall is one relationship: the record holds a wall as segments, linked by `joined`
@@ -351,7 +353,7 @@ def phrase_difference(rng: random.Random, target: dict, difference: int) -> tupl
     return question, words["answers"][form].format(count=abs(difference), first=named, second=second, plan=plan)
 
 
-def entrance_location(facts: Facts) -> str:
+def locate_entrance(facts: Facts) -> str:
     """Where the entrance is, both ways: the facade it faces, then the part of the plan it lies in, as
     'bottom top left'; a part of 'middle' when it lies clearly in neither half on either axis."""
     entity = next(entity for entity in facts.entities if entity.kind == ENTRANCE)
@@ -359,11 +361,11 @@ def entrance_location(facts: Facts) -> str:
     return f"{side} {region_label(entity.row, entity.column) or 'middle'}"
 
 
-def phrase_entrance_location(rng: random.Random, target: dict, location: str) -> tuple:
+def phrase_locate_entrance(rng: random.Random, target: dict, location: str) -> tuple:
     """'Where is the front door of the layout?' 'The front door is on the bottom facade and lies in the top
     left quarter of the layout.' The facade and the region are read back from the answer's value, its first
     word and the rest."""
-    words = VOCABULARY["entrance_location"]
+    words = VOCABULARY["locate_entrance"]
     side, region = location.split(" ", 1)
     singular = class_name(rng, ENTRANCE)[0]
     plan = plan_name(rng)
@@ -610,34 +612,143 @@ def phrase_bedroom_with_bathroom(rng: random.Random, target: dict, has: bool) ->
     return question, words["answers"]["yes" if has else "no"].format(**names)
 
 
-def rooms_with_balcony(facts: Facts) -> str:
-    """The kinds of the rooms that open onto a balcony, one for each room, in the order of `ROOMS`: 'living,
-    bedroom, bedroom'; 'none' when no room does."""
-    kinds = [facts.record["nodes"][room]["class"] for room, balconies in facts.room_balconies.items()
-             if balconies and room in facts.rooms]
+def room_kinds(facts: Facts, rooms) -> str:
+    """The kinds of some rooms, by their positions in the record, one for each room, in the order of
+    `ROOMS`: 'living, bedroom, bedroom'; 'none' when there are none."""
+    kinds = [facts.record["nodes"][room]["class"] for room in rooms]
     return ", ".join(sorted(kinds, key=ROOMS.index)) or "none"
 
 
+def room_counts(facts: Facts) -> dict:
+    """How many rooms of every kind the plan has, for a sentence naming rooms by kind."""
+    return {kind: facts.counts[kind] for kind in ROOMS}
+
+
+def named_room_kinds(rng: random.Random, listed_kinds: str, counts: dict) -> tuple:
+    """Rooms listed by kind, as `room_kinds` gives them, in words, and whether they are one room or many:
+    'the living room and one of the bedrooms', 'many'. A kind is named by how many of the plan's rooms of
+    it, `counts`, are listed: 'the kitchen' when it is its only one, 'one of the bedrooms', '2 of the
+    bedrooms', 'both bedrooms' or 'all the bedrooms', so that rooms of a kind never need telling apart."""
+    kinds = listed_kinds.split(", ")
+    named = []
+    for kind in dict.fromkeys(kinds):
+        listed_count, plan_count = kinds.count(kind), counts[kind]
+        singular, plural = class_name(rng, kind)
+        form = ("the_only" if plan_count == 1 else "one_of" if listed_count == 1 else
+                "both" if plan_count == 2 == listed_count else "all" if listed_count == plan_count else "some_of")
+        named.append(VOCABULARY["room_kinds"][form].format(singular=singular, plural=plural, count=listed_count))
+    return listed(named), "one" if len(kinds) == 1 else "many"
+
+
+def capitalized(sentence: str) -> str:
+    """A sentence with its first letter upper case, for one starting with a name: 'The living room …'."""
+    return sentence[0].upper() + sentence[1:]
+
+
+def rooms_with_balcony(facts: Facts) -> str:
+    """The kinds of the rooms that open onto a balcony, as `room_kinds` lists them."""
+    return room_kinds(facts, [room for room, balconies in facts.room_balconies.items()
+                              if balconies and room in facts.rooms])
+
+
 def phrase_rooms_with_balcony(rng: random.Random, target: dict, listed_kinds: str) -> tuple:
-    """'Which rooms have a balcony?' 'The living room and one of the bedrooms have a balcony.' A kind is
-    named by how many of the plan's rooms of it have one: 'the kitchen' when it is its only one, 'one of
-    the bedrooms', '2 of the bedrooms', 'both bedrooms' or 'all the bedrooms'."""
+    """'Which rooms have a balcony?' 'The living room and one of the bedrooms have a balcony.'"""
     words = VOCABULARY["list_rooms_with_balcony"]
     names = {"rooms": class_name(rng, "room")[1], "balcony": class_name(rng, "balcony")[0], "plan": plan_name(rng)}
     question = rng.choice(words["questions"]).format(**names)
     if listed_kinds == "none":
         return question, words["answers"]["none"].format(room=class_name(rng, "room")[0], **names)
-    kinds = listed_kinds.split(", ")
-    named = []
-    for kind in dict.fromkeys(kinds):
-        listed_count, plan_count = kinds.count(kind), target["counts"][kind]
-        singular, plural = class_name(rng, kind)
-        form = ("the_only" if plan_count == 1 else "one_of" if listed_count == 1 else
-                "both" if plan_count == 2 == listed_count else "all" if listed_count == plan_count else "some_of")
-        named.append(words["kinds"][form].format(singular=singular, plural=plural, count=listed_count))
-    form = "one" if len(kinds) == 1 else "many"
-    answer = words["answers"][form].format(listed=listed(named), **names)
-    return question, answer[0].upper() + answer[1:]
+    named, form = named_room_kinds(rng, listed_kinds, target["counts"])
+    return question, capitalized(words["answers"][form].format(listed=named, **names))
+
+
+def adjacent_rooms(facts: Facts, kind: str) -> str:
+    """The rooms the plan's only room of a kind shares a wall with, balconies left out, as `room_kinds`
+    lists them: the other room every inside wall segment it `borders` borders, each room once however many
+    segments it shares."""
+    room = only_room(facts, kind)
+    nodes = facts.record["nodes"]
+    found = {other for piece, rooms in facts.rooms_of.items() if nodes[piece]["class"] == "inside wall" and room in rooms
+             for other in rooms if other != room and other in facts.rooms}
+    return room_kinds(facts, found)
+
+
+def phrase_adjacent_rooms(rng: random.Random, target: dict, listed_kinds: str) -> tuple:
+    """'Which rooms does the kitchen share a wall with?' 'The kitchen shares a wall with the living room and
+    both bedrooms.'"""
+    words = VOCABULARY["list_adjacent_rooms"]
+    names = {"room": class_name(rng, target["room"])[0], "rooms": class_name(rng, "room")[1], "plan": plan_name(rng)}
+    question = rng.choice(words["questions"]).format(**names)
+    if listed_kinds == "none":
+        return question, words["answers"]["none"].format(**names)
+    return question, words["answers"]["some"].format(listed=named_room_kinds(rng, listed_kinds, target["counts"])[0],
+                                                     **names)
+
+
+def rooms_on_facade(facts: Facts, facade: int) -> str:
+    """The rooms that lie along a facade, balconies left out, as `room_kinds` lists them: those an outside
+    wall segment facing that way `borders`."""
+    nodes = facts.record["nodes"]
+    found = {room for piece, rooms in facts.rooms_of.items()
+             if nodes[piece]["class"] == "outside wall" and facts.facades[piece] == facade
+             for room in rooms if room in facts.rooms}
+    return room_kinds(facts, found)
+
+
+def phrase_rooms_on_facade(rng: random.Random, target: dict, listed_kinds: str) -> tuple:
+    """'Which rooms lie along the left facade of the plan?' 'The kitchen and both bedrooms lie along the left
+    facade of the plan.'"""
+    words = VOCABULARY["list_rooms_on_facade"]
+    names = {"rooms": class_name(rng, "room")[1], "facade": facade_name(rng, target["facade"], plan_name(rng))}
+    question = rng.choice(words["questions"]).format(**names)
+    if listed_kinds == "none":
+        return question, capitalized(words["answers"]["none"].format(room=class_name(rng, "room")[0], **names))
+    named, form = named_room_kinds(rng, listed_kinds, target["counts"])
+    return question, capitalized(words["answers"][form].format(listed=named, **names))
+
+
+def phrase_room_location(rng: random.Random, target: dict, region: str) -> tuple:
+    """'Where is the kitchen?' 'The kitchen is in the top left quarter of the layout.' The region is read
+    back from the answer's value."""
+    words = VOCABULARY["locate_unique_room"]
+    row, column = next(place for place in REGIONS if region_label(*place) == region)
+    plan = plan_name(rng)
+    names = {"room": class_name(rng, target["room"])[0], "plan": plan, "region": region_name(rng, row, column, plan)}
+    return rng.choice(words["questions"]).format(**names), words["answer"].format(**names)
+
+
+#: How one room lies against another, a word for each way, and its opposite, for the same two rooms asked
+#: about the other way round.
+POSITIONS = {"vertical": ("above", "below"), "horizontal": ("left", "right")}
+OPPOSITE = {"above": "below", "below": "above", "left": "right", "right": "left"}
+
+
+def room_position(facts: Facts, first: str, second: str, axis: str) -> str | None:
+    """How the plan's only room of one kind lies against its only room of another on an axis: 'above' or
+    'below' it, 'left' or 'right' of it, wholly so, by the boxes around the polygons the walls they
+    `borders` close, as two rooms sharing a wall touch but do not overlap. None when they overlap on that
+    axis, or either closes no area."""
+    shapes = [facts.room_shapes[only_room(facts, kind)] for kind in (first, second)]
+    if any(shape.is_empty for shape in shapes):
+        return None
+    (left_a, top_a, right_a, bottom_a), (left_b, top_b, right_b, bottom_b) = (shape.bounds for shape in shapes)
+    before, after = POSITIONS[axis]
+    if axis == "vertical":
+        return before if bottom_a <= top_b else after if top_a >= bottom_b else None
+    return before if right_a <= left_b else after if left_a >= right_b else None
+
+
+def phrase_room_positions(rng: random.Random, target: dict, position: str) -> tuple:
+    """'Is the kitchen above or below the bathroom?' 'The kitchen is above the bathroom.' The two rooms are
+    asked about in either order, the position turned round with them."""
+    words = VOCABULARY["compare_unique_room_positions"]
+    kinds = [target["first"], target["second"]]
+    if rng.random() < 0.5:
+        kinds.reverse()
+        position = OPPOSITE[position]
+    names = {"first": class_name(rng, kinds[0])[0], "second": class_name(rng, kinds[1])[0], "plan": plan_name(rng)}
+    question = rng.choice(words["questions"][target["axis"]]).format(**names)
+    return question, words["answer"].format(position=words["positions"][position], **names)
 
 
 def room_facades(facts: Facts, kind: str) -> str:
@@ -951,13 +1062,24 @@ FAMILIES = [
     # LIST IN PLAN
     # Which rooms open onto a balcony, 'none' for a plan where none does.
     Family(name="list_rooms_with_balcony", operations=("list",), frame=("plan",), relations=2,
-           find_targets=lambda facts: [{"counts": {kind: facts.counts[kind] for kind in ROOMS}}],
+           find_targets=lambda facts: [{"counts": room_counts(facts)}],
            compute_answer=lambda facts, target: rooms_with_balcony(facts),
            phrase=phrase_rooms_with_balcony),
+    # Which rooms a room that only appears once in the plan shares a wall with, balconies left out.
+    Family(name="list_adjacent_rooms", operations=("list",), frame=("plan",), relations=2,
+           find_targets=lambda facts: [{"room": kind, "counts": room_counts(facts)} for kind in without(ROOMS, "balcony")
+                                       if facts.counts[kind] == 1],
+           compute_answer=lambda facts, target: adjacent_rooms(facts, target["room"]),
+           phrase=phrase_adjacent_rooms),
 
     # LIST IN FACADE
+    # Which rooms lie along a facade, balconies left out.
+    Family(name="list_rooms_on_facade", operations=("list",), frame=("facade",), relations=1,
+           find_targets=lambda facts: [{"facade": facade, "counts": room_counts(facts)} for facade in FACADES],
+           compute_answer=lambda facts, target: rooms_on_facade(facts, target["facade"]),
+           phrase=phrase_rooms_on_facade),
     # Which facades a room that only appears once in the plan lies along.
-    Family(name="list_facades_for_unique_room", operations=("list",), frame=("facade",), relations=1,
+    Family(name="list_facades_for_unique_room", operations=("locate", "list"), frame=("facade",), relations=1,
            find_targets=lambda facts: [{"room": kind} for kind in ROOMS
                                        if facts.counts[kind] == 1 and room_facades(facts, kind)],
            compute_answer=lambda facts, target: room_facades(facts, target["room"]),
@@ -973,10 +1095,25 @@ FAMILIES = [
 
     # LOCATION
     # Where the plan's entrance is: the facade it faces and the part of the plan it lies in.
-    Family(name="entrance_location", operations=("locate",), frame=("region", "facade"), relations=0,
+    Family(name="locate_entrance", operations=("locate",), frame=("region", "facade"), relations=0,
            find_targets=lambda facts: [{"class": ENTRANCE}] if facts.entrance is not None else [],
-           compute_answer=lambda facts, target: entrance_location(facts),
-           phrase=phrase_entrance_location),
+           compute_answer=lambda facts, target: locate_entrance(facts),
+           phrase=phrase_locate_entrance),
+    # Where a room that only appears once in the plan lies.
+    Family(name="locate_unique_room", operations=("locate",), frame=("region",), relations=1,
+           find_targets=lambda facts: [{"room": kind} for kind in ROOMS
+                                       if facts.counts[kind] == 1 and any(facts.room_place(only_room(facts, kind)))],
+           compute_answer=lambda facts, target: region_label(*facts.room_place(only_room(facts, target["room"]))),
+           phrase=phrase_room_location),
+    # Whether one room lies above or below another, or left or right of it.
+    Family(name="compare_unique_room_positions", operations=("locate", "compare"), frame=("plan",), relations=1,
+           find_targets=lambda facts: [{"first": first, "second": second, "axis": axis}
+                                       for first, second in combinations(
+                                           [kind for kind in ROOMS if facts.counts[kind] == 1], 2)
+                                       for axis in POSITIONS
+                                       if room_position(facts, first, second, axis)],
+           compute_answer=lambda facts, target: room_position(facts, target["first"], target["second"], target["axis"]),
+           phrase=phrase_room_positions),
 
     # THREE HOPS
     # Whether the wall the entrance stands in has a window too.

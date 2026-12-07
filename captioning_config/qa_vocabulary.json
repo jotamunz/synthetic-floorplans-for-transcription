@@ -148,7 +148,7 @@
       "none": "There are no {plural} in any quarter of the {plan}."
     }
   },
-  "entrance_location": {
+  "locate_entrance": {
     "questions": [
       "Where is the {singular} of the {plan}?",
       "Where is the {singular} located in the {plan}?",
@@ -238,24 +238,74 @@
       "no": "No, no {bedroom} has its own {bathroom}."
     }
   },
+  "room_kinds": {
+    "the_only": "the {singular}",
+    "one_of": "one of the {plural}",
+    "both": "both {plural}",
+    "all": "all the {plural}",
+    "some_of": "{count} of the {plural}"
+  },
   "list_rooms_with_balcony": {
     "questions": [
       "Which {rooms} have a {balcony}?",
       "Which {rooms} open onto a {balcony}?",
       "Which {rooms} of the {plan} have a {balcony}?"
     ],
-    "kinds": {
-      "the_only": "the {singular}",
-      "one_of": "one of the {plural}",
-      "both": "both {plural}",
-      "all": "all the {plural}",
-      "some_of": "{count} of the {plural}"
-    },
     "answers": {
       "one": "{listed} has a {balcony}.",
       "many": "{listed} have a {balcony}.",
       "none": "No {room} has a {balcony}."
     }
+  },
+  "list_adjacent_rooms": {
+    "questions": [
+      "Which {rooms} does the {room} share a wall with?",
+      "Which {rooms} are next to the {room}?",
+      "Which {rooms} of the {plan} border the {room}?"
+    ],
+    "answers": {
+      "some": "The {room} shares a wall with {listed}.",
+      "none": "The {room} shares no wall with any other room."
+    }
+  },
+  "list_rooms_on_facade": {
+    "questions": [
+      "Which {rooms} lie along {facade}?",
+      "Which {rooms} are on {facade}?",
+      "Which {rooms} face {facade}?"
+    ],
+    "answers": {
+      "one": "{listed} lies along {facade}.",
+      "many": "{listed} lie along {facade}.",
+      "none": "No {room} lies along {facade}."
+    }
+  },
+  "locate_unique_room": {
+    "questions": [
+      "Where is the {room}?",
+      "Where is the {room} in the {plan}?",
+      "In which part of the {plan} is the {room}?"
+    ],
+    "answer": "The {room} is in {region}."
+  },
+  "compare_unique_room_positions": {
+    "questions": {
+      "vertical": [
+        "Is the {first} above or below the {second}?",
+        "Does the {first} lie above or below the {second} in the {plan}?"
+      ],
+      "horizontal": [
+        "Is the {first} to the left or to the right of the {second}?",
+        "Does the {first} lie left or right of the {second} in the {plan}?"
+      ]
+    },
+    "positions": {
+      "above": "above",
+      "below": "below",
+      "left": "to the left of",
+      "right": "to the right of"
+    },
+    "answer": "The {first} is {position} the {second}."
   },
   "plan_shape": {
     "questions": [

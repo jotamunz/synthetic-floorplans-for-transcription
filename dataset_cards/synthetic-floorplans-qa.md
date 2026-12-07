@@ -82,7 +82,7 @@ An illustrative row (its words are drawn at random, so a built row reads differe
    {"from": "human", "value": "How many windows does the right facade of the plan have?"},
    {"from": "gpt", "value": "There are 2 windows on the right facade of the plan."}],
  "questions": [
-   {"family": "entrance_location", "operations": ["locate"], "frame": ["region", "facade"], "relations": 0, "question": "Where is the front door of the layout?", "answer": "bottom top left"},
+   {"family": "locate_entrance", "operations": ["locate"], "frame": ["region", "facade"], "relations": 0, "question": "Where is the front door of the layout?", "answer": "bottom top left"},
    {"family": "count_total_rooms", "operations": ["count"], "frame": ["plan"], "relations": 0, "question": "How many rooms does the floor plan have?", "answer": "8"},
    {"family": "count_windows_on_facade", "operations": ["count"], "frame": ["facade"], "relations": 0, "question": "How many windows does the right facade of the plan have?", "answer": "2"}]}
 ```
@@ -126,19 +126,9 @@ question did.
 
 The questions share a few terms, each with one meaning across the set.
 
-- **Classes**, in five groups, each listed once in the vocabulary's `classes`, so that every family asks
-  about the same classes by the same names.
-  - **Walls:** outside and inside walls, as the drawing shows them, and outside and inside wall segments,
-    as the record holds them.
-  - **Openings:** doors and windows.
-  - **Structures:** the walls and the openings together.
-  - **Rooms:** living room, kitchen, bedroom, bathroom, storage room and balcony, the record's room nodes.
-  - **Furniture:** the 21 classes of the record's furniture nodes, from bed and sofa to sink and plant.
+The entities, operations, frames and relations every question is described by are defined
+[below](#what-a-question-takes); these terms say what the words in the questions mean.
 
-  The **entrance**, the plan's one outside door, belongs to no group: only the families about it,
-  `entrance_location` and `exists_window_in_entrance_wall`, ask about it. A family asks about a
-  whole group unless the tables below say it leaves some classes out. Each class is named with synonyms, such as "outside wall", "exterior wall" and "perimeter wall", or "entrance"
-  and "front door"; the plan is "floor plan", "layout", "plan" and so on.
 - **Walls and wall segments.** A *wall* is a straight wall as the drawing shows it. A *wall segment* is a
   piece of one as the record holds it, ended wherever another wall meets it, so one wall can be several
   segments. Questions about walls count walls; questions about wall segments count segments.
@@ -183,25 +173,85 @@ targets name them.
 
 ### What a question takes
 
-Every question carries three descriptions of what answering it takes: operations and frame are the same
-for every question of a family, relations can depend on its target.
+A question is about entities, and carries three descriptions of what answering it takes: its
+operations and frame are the same for every question of a family, its relations can depend on its target.
 
-- **operations**, what the answer computes, in order: `exist`, `count`, `shape` (measuring a size: an
-  area, a height or a width), `compare`, `extreme` (the most), `locate` or `list`. Comparisons and extremes
-  count or measure first, so they start with `count` or `shape`.
-- **frame**, the spatial filters the question applies: `plan` for the whole plan, `region` for where
-  something lies, `facade` for where it faces and `direction` for which way it runs.
-- **relations**, how many of the record's relationships the answer follows: an opening standing `in` a
-  wall segment, wall segments `joined` where they meet, or a wall or opening that `borders` a room. They
-  are counted as the record's tokens link its nodes, not as a person reads the drawing, so that the set
-  shows how much the relationship tokens help. What a node's own class and points tell follows none: how
-  many there are, which way one runs, where it lies, the facade it faces. Three rules follow:
-  - **A whole wall is one relationship.** The record holds walls as segments, linked by `joined` where one
-    carries on from another, so a question about walls as the drawing shows them follows `joined` once,
-    and the same question about segments does not.
-  - **A room's position is one relationship.** A room node has no points; it lies where the area the
-    walls it `borders` close does.
-  - **Passing through a door is two relationships:** room, door and room are linked by two `borders`.
+#### Entities
+
+What a question asks about: the classes, in five groups, each listed once in the vocabulary's `classes`,
+so that every family asks about the same classes by the same names, and the entrance and the plan itself.
+A family asks about a whole group unless the [notes](#notes-on-the-families) say it leaves some classes
+out. Each is named with synonyms, such as "outside wall", "exterior wall" and "perimeter wall", or
+"entrance" and "front door"; the plan is "floor plan", "layout", "plan" and so on.
+
+| entity | classes | in the record |
+|---|---|---|
+| **walls** | outside and inside walls, as the drawing shows them; outside and inside wall segments, as the record holds them | a node per segment, with its two end points; segments of one wall are `joined` |
+| **openings** | doors and windows | a node with its two end points, standing `in` a wall segment |
+| **structures** | the walls and the openings together | |
+| **entrance** | the plan's one outside door, in no group; asked about only by its own families | a node like a door's, standing `in` an outside wall segment |
+| **rooms** | living room, kitchen, bedroom, bathroom, storage room and balcony; a balcony is asked about by name but is never a room (see [Terms](#terms)) | a node with its class and no points; the walls and openings around it `borders` |
+| **furniture** | the 21 classes, from bed and sofa to sink and plant | a node with the two corners of its box, linked to nothing |
+| **plan** | the whole plan: its outline, its size and shape | the outside walls |
+
+#### Operations
+
+What the answer computes, in the order it computes them. A family has one or more.
+
+| operation | the answer … | example |
+|---|---|---|
+| `exist` | says whether there is one: `True` or `False` | Is there a bathtub in the top half of the plan? |
+| `count` | says how many: a whole number | How many windows does the kitchen have? |
+| `shape` | measures a size: an area, a height or a width; always followed by `compare` | Is the layout taller than it is wide? |
+| `locate` | says where something the question names lies: a region, a facade, or a side of another room | Where is the kitchen? |
+| `compare` | picks one of two: the one with more, the larger, or the side one lies on; after `count`, `shape` or `locate` | Are there more windows or doors in the plan? |
+| `extreme` | picks the place with the most, of every place the question looks at; after `count` | Which facade of the plan has the most windows? |
+| `list` | names every one that qualifies, joined by `, `, or `none` | Which rooms have a balcony? |
+
+#### Frame
+
+Where the question looks: the places it names and keeps to, given in the question rather than found by
+the answer. A family has one or more.
+
+| frame | the question keeps to … | example |
+|---|---|---|
+| `plan` | the whole plan, no place in particular | How many bedrooms are there in the plan? |
+| `region` | a half or quarter of the plan, where something lies (see [Terms](#terms)) | How many doors are there in the left half of the plan? |
+| `facade` | a side of the plan the outside is on, where something faces (see [Terms](#terms)) | Which rooms lie along the left facade of the plan? |
+| `direction` | horizontal or vertical, which way something runs | How many vertical inside walls are there? |
+
+**Frame or `locate`.** A place the question gives is its frame; a place the answer gives is `locate`.
+"Which rooms lie along the left facade?" frames the facade and lists rooms; "Which facades does the
+kitchen lie along?" locates the kitchen and lists facades. A question that goes through the places it
+names, counting in each and picking one, frames them and compares or takes the extreme: "Which facade has
+the most windows?" is `count, extreme` in the frame `facade`. `locate_entrance` and
+`locate_unique_room` name in their frame the kind of place their answer gives.
+
+#### Relations
+
+How many of the record's relationships the answer follows. They are counted as the record's tokens link
+its nodes, not as a person reads the drawing, so that the set shows how much the relationship tokens help.
+
+| relationship | links |
+|---|---|
+| `in` | an opening or the entrance to the wall segment it stands in |
+| `joined` | two wall segments where they meet |
+| `borders` | a wall segment, door, window or the entrance to a room on its side |
+
+The count follows these rules:
+
+- **What a node's own class and points tell follows none:** how many there are, which way one runs,
+  where it lies, the facade it faces, its size. Furniture is placed by its box alone.
+- **A whole wall is one relationship.** The record holds walls as segments, linked by `joined` where one
+  carries on from another, so a question about walls as the drawing shows them follows `joined` once,
+  and the same question about segments follows none.
+- **A room's place, size or shape is one relationship.** A room node has no points; it is the area the
+  walls it `borders` close. Comparing two rooms follows one for each in parallel, so still one.
+- **Furniture in a room is one relationship:** the item is placed by its box, the room by its `borders`.
+- **Passing from room to room is two relationships:** room, door and room, or room, inside wall segment
+  and room, are linked by two `borders`.
+- **Steps in a row add up:** the window in the same wall as the entrance follows `in` to the entrance's
+  segment, `joined` to the whole wall and `in` to its windows, three.
 
 ### Families
 
@@ -249,9 +299,13 @@ bathtub?". Wordings that only say the same in other words are not shown.
 | `exists_room_in_region` | Is there a bathroom in the top half/top left quarter of the plan? | exist | region | 1: `borders` | `True`, `False` |
 | `exists_furniture_in_region` | Is there a bathtub in the bottom half/top left quarter of the layout? | exist | region | 0 | `True`, `False` |
 | `list_rooms_with_balcony` | Which rooms have a balcony? | list | plan | 2: `borders`, `borders` | the kind of every room with a door onto a balcony, joined by `, ` in the order living, kitchen, bedroom, bathroom, storage: `living, bedroom, bedroom`; `none` |
-| `list_facades_for_unique_room` | Which facades does the kitchen lie along? | list | facade | 1: `borders` | the facades it lies along, joined by `, ` in the order top, bottom, left, right: `top, left` |
+| `list_adjacent_rooms` | Which rooms does the kitchen share a wall with? | list | plan | 2: `borders`, `borders` | the kind of every room it shares a wall with, joined by `, ` in the order living, kitchen, bedroom, bathroom, storage: `living, bedroom, bedroom`; `none` |
+| `list_rooms_on_facade` | Which rooms lie along the left facade of the plan? | list | facade | 1: `borders` | the kind of every room along it, joined by `, ` in the same order: `kitchen, bedroom, bedroom`; `none` |
+| `list_facades_for_unique_room` | Which facades does the kitchen lie along? | locate, list | facade | 1: `borders` | the facades it lies along, joined by `, ` in the order top, bottom, left, right: `top, left` |
 | `list_furniture_in_unique_room` | What furniture is in the living room? | list | plan | 1: `borders` | the class of every item in the room, repeated as often as there are, joined by `, ` in the vocabulary's order of furniture: `sofa, coffee table, dining, plant, plant`; `none` |
-| `entrance_location` | Where is the front door of the layout? | locate | region, facade | 0 | the facade it faces, then the region it lies in: `bottom top left`, `left left`, `top middle` |
+| `locate_entrance` | Where is the front door of the layout? | locate | region, facade | 0 | the facade it faces, then the region it lies in: `bottom top left`, `left left`, `top middle` |
+| `locate_unique_room` | Where is the kitchen? | locate | region | 1: `borders` | the quarter or half it lies in: `top left`, `bottom` |
+| `compare_unique_room_positions` | Is the kitchen above or below the bathroom? Is the kitchen to the left or to the right of the bathroom? | locate, compare | plan | 1: `borders` | how the first room asked lies against the second: `above`, `below`, `left`, `right` |
 | `exists_window_in_entrance_wall` | Is there a window in the same wall as the front door? | exist | plan | 3: `in`, `joined`, `in` | `True`, `False` |
 
 ### Notes on the families
@@ -338,6 +392,13 @@ In the order of the table:
 - **`list_rooms_with_balcony`** lists one kind per room with a balcony, and its sentence names each kind
   by how many of the plan's rooms of it have one, so that it never has to tell rooms of a kind apart:
   "The living room and one of the bedrooms have a balcony."
+- **`list_adjacent_rooms`** asks about a kind the plan has a single room of, balconies left out, and
+  lists the rooms bordering the same inside wall segments, whether or not a door joins them. Each
+  neighbouring room is listed once, so two bedrooms are listed twice, and named like
+  `list_rooms_with_balcony`: "The kitchen shares a wall with the living room and both bedrooms."
+  Balconies are never listed.
+- **`list_rooms_on_facade`** is asked of all 4 facades and lists the rooms that border an outside wall
+  facing that way, balconies left out, named like `list_rooms_with_balcony`.
 - **`list_facades_for_unique_room`** asks about a kind the plan has a single room of, balconies among
   them, when that room borders an outside wall: the living room always, a kitchen or storage room when
   there is one, a bedroom or bathroom only in a plan with just one. A room lies along a facade when it
@@ -351,10 +412,19 @@ In the order of the table:
   sentence names each class once with how many: "The living room has a sofa, a coffee table, a dining
   table and 2 plants." An item is in the room as `exists_furniture_in_room` places it. A balcony may
   have nothing, and answers `none`.
-- **`entrance_location`** is asked of a plan with exactly one entrance and gives both facts on purpose:
+- **`locate_entrance`** is asked of a plan with exactly one entrance and gives both facts on purpose:
   "The front door is on the bottom facade and lies in the top left quarter of the layout." The facade is
   always the raw answer's first word; the region is a quarter, a half when the entrance lies clearly on
   one axis only, or `middle` when it lies on neither.
+- **`locate_unique_room`** asks about a kind the plan has a single room of, balconies among them, and
+  only when the room lies clearly in a part of the plan: a quarter holding at least 75% of its area, or
+  else a half that does. A room in neither, as the living room often is, in the plan's middle, is not
+  asked about.
+- **`compare_unique_room_positions`** asks about two kinds the plan has a single room of each, balconies among
+  them, whether the first lies above or below the second, or left or right of it. It is asked only when
+  the box around one room lies wholly on that side of the box around the other, so that rooms sharing a
+  wall qualify and rooms overlapping on that axis do not. Asked either way round, the answer turned
+  with it.
 - **`exists_window_in_entrance_wall`** is asked of a plan with exactly one entrance, about the whole wall
   as the drawing shows it: the entrance `in` its segment, `joined` along the wall, and a window `in` it.
 
