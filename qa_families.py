@@ -54,8 +54,9 @@ def without(group: tuple, *kinds: str) -> tuple:
 class Family:
     """A kind of question: what answering it takes, and three functions.
 
-    `operations` are what the answer computes, in order: `exist`, `count`, `compare`, `extreme`, `locate`
-    or `list`, comparisons and extremes counting first. `frame` is the spatial filters it applies: `plan`
+    `operations` are what the answer computes, in order: `exist`, `count`, `shape`, `compare`, `extreme`,
+    `locate` or `list`, comparisons and extremes counting first, or measuring a size first, an area, a
+    height or a width, for `shape`. `frame` is the spatial filters it applies: `plan`
     for the whole plan, `region` where something lies, `facade` where it faces, `direction` which way it
     runs. `relations` is how many relationships of the record the answer follows, `in`, `joined` or
     `borders`, counted as the record's tokens link its nodes, not as a person reads the drawing: what a
@@ -504,6 +505,82 @@ def phrase_walls_meeting_facade(rng: random.Random, target: dict, count: int) ->
     return question, words["answers"][form].format(**names)
 
 
+#: How many times the smaller of two sizes the larger must be for a question comparing them, as sizes
+#: nearly the same look alike in the drawing: two rooms' areas, and a plan's or a room's height and width.
+AREA_MARGIN = 1.1
+ASPECT_MARGIN = 1.2
+
+
+def clearly_apart(first: float, second: float, margin: float) -> bool:
+    """Whether two sizes differ clearly enough to ask which is larger: neither is 0, and the larger is at
+    least `margin` times the smaller."""
+    smaller, larger = sorted((first, second))
+    return smaller > 0 and larger >= margin * smaller
+
+
+def only_room(facts: Facts, kind: str) -> int:
+    """The position in the record of the plan's only room of a kind."""
+    return next(room for room in facts.room_nodes if facts.record["nodes"][room]["class"] == kind)
+
+
+def only_room_area(facts: Facts, kind: str) -> float:
+    """The area of the plan's only room of a kind: that of the polygon the walls it `borders` close
+    (`Facts.room_shapes`), 0 when they close none."""
+    return facts.room_shapes[only_room(facts, kind)].area
+
+
+def areas_told_apart(facts: Facts, first: str, second: str) -> bool:
+    """Whether the plan's only rooms of two kinds differ in area clearly enough to ask which is larger."""
+    return clearly_apart(only_room_area(facts, first), only_room_area(facts, second), AREA_MARGIN)
+
+
+def plan_extent(facts: Facts) -> tuple[float, float]:
+    """How wide and how tall the plan is: across and up and down its outside walls."""
+    (x0, y0), (x1, y1) = facts.bounds
+    return x1 - x0, y1 - y0
+
+
+def room_extent(facts: Facts, kind: str) -> tuple[float, float]:
+    """How wide and how tall the plan's only room of a kind is: the box around the polygon the walls it
+    `borders` close, so that an L-shaped room is as wide and tall as its arms reach; 0 and 0 when they
+    close none."""
+    shape = facts.room_shapes[only_room(facts, kind)]
+    if shape.is_empty:
+        return 0, 0
+    x0, y0, x1, y1 = shape.bounds
+    return x1 - x0, y1 - y0
+
+
+def phrase_taller_than_wide(rng: random.Random, family: str, room: str | None, taller: bool) -> tuple:
+    """'Is the layout taller than it is wide?' 'No, the layout is wider than it is tall.' Of a room, `room`
+    names its kind: 'Is the kitchen taller than it is wide?'. As a near square is not asked about, a plan
+    or room not taller is wider."""
+    words = VOCABULARY[family]
+    names = {"plan": plan_name(rng)}
+    if room:
+        names["room"] = class_name(rng, room)[0]
+    question = rng.choice(words["questions"]).format(**names)
+    return question, words["answers"]["yes" if taller else "no"].format(**names)
+
+
+def larger_room(facts: Facts, first: str, second: str) -> str:
+    """Which of the plan's only rooms of two kinds is larger, by its kind."""
+    return first if only_room_area(facts, first) > only_room_area(facts, second) else second
+
+
+def phrase_compare_room_areas(rng: random.Random, target: dict, larger: str) -> tuple:
+    """'Which is larger, the kitchen or the bathroom?' 'The kitchen is larger than the bathroom.' The two
+    rooms are asked about in either order."""
+    words = VOCABULARY["compare_unique_room_areas"]
+    kinds = [target["first"], target["second"]]
+    rng.shuffle(kinds)
+    rooms = {kind: class_name(rng, kind)[0] for kind in kinds}
+    smaller = kinds[0] if larger == kinds[1] else kinds[1]
+    names = {"first": rooms[kinds[0]], "second": rooms[kinds[1]], "plan": plan_name(rng)}
+    question = rng.choice(words["questions"]).format(**names)
+    return question, words["answer"].format(larger=rooms[larger], smaller=rooms[smaller])
+
+
 def living_room(facts: Facts) -> int | None:
     """The position in the record of the plan's living room; None for a plan without one."""
     return next((room for room in facts.room_nodes if facts.record["nodes"][room]["class"] == "living"), None)
@@ -672,6 +749,29 @@ FAMILIES = [
            compute_answer=lambda facts, target: sum(target["facade"] in facades
                                                     for facades in facts.walls_meeting_facades),
            phrase=phrase_walls_meeting_facade),
+
+    # SHAPE
+    # Whether the plan is taller than it is wide, by its outside walls.
+    Family(name="plan_shape", operations=("shape", "compare"), frame=("plan",), relations=0,
+           find_targets=lambda facts: [{}] if clearly_apart(*plan_extent(facts), ASPECT_MARGIN) else [],
+           compute_answer=lambda facts, target: plan_extent(facts)[1] > plan_extent(facts)[0],
+           phrase=lambda rng, target, taller: phrase_taller_than_wide(rng, "plan_shape", None, taller)),
+    # Whether a room that only appears once in the plan is taller than it is wide. Balconies left out.
+    Family(name="unique_room_shape", operations=("shape", "compare"), frame=("plan",), relations=1,
+           balance=(),
+           find_targets=lambda facts: [{"room": kind} for kind in without(ROOMS, "balcony")
+                                       if facts.counts[kind] == 1
+                                       and clearly_apart(*room_extent(facts, kind), ASPECT_MARGIN)],
+           compute_answer=lambda facts, target: room_extent(facts, target["room"])[1] > room_extent(facts, target["room"])[0],
+           phrase=lambda rng, target, taller: phrase_taller_than_wide(rng, "unique_room_shape", target["room"], taller)),
+    # Which of two rooms that only appear once in the plan, is larger by area. Balconies left out.
+    Family(name="compare_unique_room_areas", operations=("shape", "compare"), frame=("plan",), relations=1,
+           find_targets=lambda facts: [{"first": first, "second": second}
+                                       for first, second in combinations(
+                                           [kind for kind in without(ROOMS, "balcony") if facts.counts[kind] == 1], 2)
+                                       if areas_told_apart(facts, first, second)],
+           compute_answer=lambda facts, target: larger_room(facts, target["first"], target["second"]),
+           phrase=phrase_compare_room_areas),
 
     # COUNT IN PLAN
     # How many of a structure, a kind of room or a piece of furniture the whole plan has.

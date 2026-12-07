@@ -186,8 +186,9 @@ targets name them.
 Every question carries three descriptions of what answering it takes: operations and frame are the same
 for every question of a family, relations can depend on its target.
 
-- **operations**, what the answer computes, in order: `exist`, `count`, `compare`, `extreme` (the most),
-  `locate` or `list`. Comparisons and extremes count first, so they start with `count`.
+- **operations**, what the answer computes, in order: `exist`, `count`, `shape` (measuring a size: an
+  area, a height or a width), `compare`, `extreme` (the most), `locate` or `list`. Comparisons and extremes
+  count or measure first, so they start with `count` or `shape`.
 - **frame**, the spatial filters the question applies: `plan` for the whole plan, `region` for where
   something lies, `facade` for where it faces and `direction` for which way it runs.
 - **relations**, how many of the record's relationships the answer follows: an opening standing `in` a
@@ -206,42 +207,47 @@ for every question of a family, relations can depend on its target.
 
 The families in the order `qa_families.py` lists them. A family whose targets follow different numbers of
 relationships has a row for each, with an example of its own, its name on the first. The relations column gives the number and
-the relationships followed.
+the relationships followed. An example shows with a slash the forms a family's question takes that change what
+it asks, such as one room or every room of a kind, a half or a quarter: "Does the/every bathroom have a
+bathtub?". Wordings that only say the same in other words are not shown.
 
 | family | example | operations | frame | relations | raw answers |
 |---|---|---|---|---|---|
 | `count_outline_corners` | How many corners does the outline of the plan have? | count | plan | 1: `joined` | a whole number, `4` or more |
 | `count_inside_walls_meeting_facade` | How many interior walls meet the left facade of the plan? | count | facade | 2: `joined`, `joined` | a whole number, `0` or more |
-| `count_structures_in_plan` | How many interior walls does the layout have? | count | plan | 1: `joined` | a whole number, `0` or more |
-|  | How many doors does the layout have? | count | plan | 0 | a whole number, `0` or more |
+| `plan_shape` | Is the layout taller than it is wide? | shape, compare | plan | 0 | `True`, `False` |
+| `unique_room_shape` | Is the kitchen taller than it is wide? | shape, compare | plan | 1: `borders` | `True`, `False` |
+| `compare_unique_room_areas` | Which is larger, the kitchen or the bathroom? | shape, compare | plan | 1: `borders` | the kind of the larger room, one of the two asked: `kitchen` |
+| `count_structures_in_plan` | How many exterior/interior walls does the layout have? | count | plan | 1: `joined` | a whole number, `0` or more |
+|  | How many doors/interior wall segments does the layout have? | count | plan | 0 | a whole number, `0` or more |
 | `count_rooms_in_plan` | How many bedrooms are there in the plan? | count | plan | 0 | a whole number, `0` or more |
 | `count_furniture_in_plan` | How many beds does the layout have? | count | plan | 0 | a whole number, `0` or more |
-| `count_structures_by_direction` | How many vertical exterior walls are there in the plan? | count | plan, direction | 1: `joined` | a whole number, `0` or more |
-|  | How many vertical doors are there in the plan? | count | plan, direction | 0 | a whole number, `0` or more |
+| `count_structures_by_direction` | How many horizontal/vertical exterior/interior walls are there in the plan? | count | plan, direction | 1: `joined` | a whole number, `0` or more |
+|  | How many horizontal/vertical doors/interior wall segments are there in the plan? | count | plan, direction | 0 | a whole number, `0` or more |
 | `count_total_rooms` | How many rooms are there in the layout? | count | plan | 0 | a whole number, `1` or more |
-| `count_total_rooms_with_windows` | How many rooms have at least one window? | count | plan | 1: `borders` | a whole number, `0` or more |
-| `count_walls_with_openings` | How many exterior walls have windows? | count | plan | 2: `in`, `joined` | a whole number, `0` or more |
-|  | How many partition wall segments do not have any doors? | count | plan | 1: `in` | a whole number, `0` or more |
+| `count_total_rooms_with_windows` | How many rooms have/have no windows? | count | plan | 1: `borders` | a whole number, `0` or more |
+| `count_walls_with_openings` | How many exterior walls have/have no windows? How many interior walls have/have no doors? | count | plan | 2: `in`, `joined` | a whole number, `0` or more |
+|  | How many exterior wall segments have/have no windows? How many interior wall segments have/have no doors? | count | plan | 1: `in` | a whole number, `0` or more |
 | `compare_openings_in_plan` | Are there more windows or doors in the plan? | count, compare | plan | 0 | `window`, `door`, `same` |
-| `difference_openings_in_plan` | How many more windows than doors does the plan have? | count, compare | plan | 0 | a whole number, the first class's count less the second's: negative when fewer, `0` when as many |
+| `difference_openings_in_plan` | How many more windows than doors/doors than windows does the plan have? | count, compare | plan | 0 | a whole number, the first class's count less the second's: negative when fewer, `0` when as many |
 | `compare_structures_by_direction` | Are there more horizontal or vertical interior walls in the plan? | count, compare | plan, direction | 1: `joined` | `horizontal`, `vertical`, `same` |
-|  | Are there more horizontal or vertical doors in the plan? | count, compare | plan, direction | 0 | `horizontal`, `vertical`, `same` |
+|  | Are there more horizontal or vertical doors/interior wall segments in the plan? | count, compare | plan, direction | 0 | `horizontal`, `vertical`, `same` |
 | `count_total_rooms_from_living_room` | How many rooms open off the living room? | count | plan | 2: `borders`, `borders` | a whole number, `0` or more |
-| `count_windows_in_room` | How many windows does the kitchen have? | count | plan | 1: `borders` | a whole number, `0` or more |
-| `count_openings_in_region` | How many doors are there in the bottom left quarter of the floor plan? | count | region | 0 | a whole number, `0` or more |
-| `count_rooms_in_region` | How many bedrooms are there in the right half of the plan? | count | region | 1: `borders` | a whole number, `0` or more |
-| `count_furniture_in_region` | How many plants are there in the top half of the layout? | count | region | 0 | a whole number, `0` or more |
-| `compare_openings_in_region` | Are there more windows or doors in the top left quarter of the plan? | count, compare | region | 0 | `window`, `door`, `same` |
+| `count_windows_in_room` | How many windows does the kitchen have/do the bedrooms have in total? | count | plan | 1: `borders` | a whole number, `0` or more |
+| `count_openings_in_region` | How many doors are there in the left half/bottom left quarter of the floor plan? | count | region | 0 | a whole number, `0` or more |
+| `count_rooms_in_region` | How many bedrooms are there in the right half/top right quarter of the plan? | count | region | 1: `borders` | a whole number, `0` or more |
+| `count_furniture_in_region` | How many plants are there in the top half/top left quarter of the layout? | count | region | 0 | a whole number, `0` or more |
+| `compare_openings_in_region` | Are there more windows or doors in the top half/top left quarter of the plan? | count, compare | region | 0 | `window`, `door`, `same` |
 | `most_opening_in_region` | Which quarter of the plan has the most doors? | count, extreme | region | 0 | the quarter with the most, or several joined by `, ` in the order top left, top right, bottom left, bottom right; `none` |
-| `compare_openings_between_regions` | Are there more doors in the top half or in the bottom half of the plan? | count, compare | region | 0 | the region with more, one of the two asked; `same` |
+| `compare_openings_between_regions` | Are there more doors in the top half or in the bottom half/in the top left quarter or in the bottom right quarter of the plan? | count, compare | region | 0 | the region with more, one of the two asked; `same` |
 | `count_windows_on_facade` | How many windows does the top facade of the plan have? | count | facade | 0 | a whole number, `0` or more |
 | `compare_windows_between_facades` | Are there more windows on the left facade or on the top facade of the plan? | count, compare | facade | 0 | the facade with more, one of the two asked; `same` |
 | `most_windows_on_facade` | Which facade of the plan has the most windows? | count, extreme | facade | 0 | the facade with the most, or several joined by `, ` in the order top, bottom, left, right: `top, left`; `none` |
 | `exists_bedroom_with_bathroom` | Does any bedroom have its own bathroom? | exist | plan | 2: `borders`, `borders` | `True`, `False` |
-| `exists_window_in_room` | Do all the bedrooms have a window? | exist | plan | 1: `borders` | `True`, `False` |
-| `exists_furniture_in_room` | Does the bathroom have a bathtub? | exist | plan | 1: `borders` | `True`, `False` |
-| `exists_room_in_region` | Is there a bathroom in the top half of the plan? | exist | region | 1: `borders` | `True`, `False` |
-| `exists_furniture_in_region` | Is there a bathtub in the top left quarter of the layout? | exist | region | 0 | `True`, `False` |
+| `exists_window_in_room` | Does the/every bedroom have a window? Do both bedrooms have a window? | exist | plan | 1: `borders` | `True`, `False` |
+| `exists_furniture_in_room` | Does the/every bathroom have a bathtub? Do both bathrooms have a bathtub? | exist | plan | 1: `borders` | `True`, `False` |
+| `exists_room_in_region` | Is there a bathroom in the top half/top left quarter of the plan? | exist | region | 1: `borders` | `True`, `False` |
+| `exists_furniture_in_region` | Is there a bathtub in the bottom half/top left quarter of the layout? | exist | region | 0 | `True`, `False` |
 | `list_rooms_with_balcony` | Which rooms have a balcony? | list | plan | 2: `borders`, `borders` | the kind of every room with a door onto a balcony, joined by `, ` in the order living, kitchen, bedroom, bathroom, storage: `living, bedroom, bedroom`; `none` |
 | `list_facades_for_unique_room` | Which facades does the kitchen lie along? | list | facade | 1: `borders` | the facades it lies along, joined by `, ` in the order top, bottom, left, right: `top, left` |
 | `list_furniture_in_unique_room` | What furniture is in the living room? | list | plan | 1: `borders` | the class of every item in the room, repeated as often as there are, joined by `, ` in the vocabulary's order of furniture: `sofa, coffee table, dining, plant, plant`; `none` |
@@ -257,6 +263,16 @@ In the order of the table:
 - **`count_inside_walls_meeting_facade`** counts the inside walls with an end running into an outside wall
   facing that way, one `joined` to make the inside wall whole and one to the outside wall; a wall meeting
   two facades counts for both. Asked of all 4 facades.
+- **`plan_shape`**, **`unique_room_shape`** and **`compare_unique_room_areas`** compare two sizes and are
+  not asked when the larger is less than 20% larger than the smaller for a height and a width, or 10% for
+  two areas, as the drawing would barely tell them apart; so a plan or room that is not taller is wider.
+  The plan is scaled to fill its image, so they compare sizes and never ask for one in metres.
+  - `plan_shape` measures the plan across and up and down its outside walls.
+  - `unique_room_shape` asks about each kind the plan has a single room of, balconies left out,
+    measured by the box around the area the walls it `borders` close, so an L-shaped room is as tall
+    and wide as its arms reach.
+  - `compare_unique_room_areas` asks which of two such rooms is larger by that area.
+  - None asks about a room whose walls close no area.
 - **`count_structures_in_plan`** and **`count_structures_by_direction`** ask about every structure: outside
   and inside walls, follow one `joined`; their segments, doors and windows none. The second asks each
   horizontal and vertical.

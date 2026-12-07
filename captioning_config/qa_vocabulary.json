@@ -257,6 +257,37 @@
       "none": "No {room} has a {balcony}."
     }
   },
+  "plan_shape": {
+    "questions": [
+      "Is the {plan} taller than it is wide?",
+      "Is the {plan} higher than it is wide?",
+      "Does the {plan} reach further up and down than across?"
+    ],
+    "answers": {
+      "yes": "Yes, the {plan} is taller than it is wide.",
+      "no": "No, the {plan} is wider than it is tall."
+    }
+  },
+  "unique_room_shape": {
+    "questions": [
+      "Is the {room} taller than it is wide?",
+      "Is the {room} of the {plan} higher than it is wide?",
+      "Does the {room} reach further up and down than across?"
+    ],
+    "answers": {
+      "yes": "Yes, the {room} is taller than it is wide.",
+      "no": "No, the {room} is wider than it is tall."
+    }
+  },
+  "compare_unique_room_areas": {
+    "questions": [
+      "Which is larger, the {first} or the {second}?",
+      "Which room is bigger, the {first} or the {second}?",
+      "Is the {first} or the {second} of the {plan} larger?",
+      "Which has the larger area, the {first} or the {second}?"
+    ],
+    "answer": "The {larger} is larger than the {smaller}."
+  },
   "list_facades_for_unique_room": {
     "questions": [
       "Which facades does the {room} lie along?",
