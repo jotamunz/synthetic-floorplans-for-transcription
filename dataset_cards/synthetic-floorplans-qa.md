@@ -237,11 +237,14 @@ the relationships followed.
 | `count_windows_on_facade` | How many windows does the top facade of the plan have? | count | facade | 0 | a whole number, `0` or more |
 | `compare_windows_between_facades` | Are there more windows on the left facade or on the top facade of the plan? | count, compare | facade | 0 | the facade with more, one of the two asked; `same` |
 | `most_windows_on_facade` | Which facade of the plan has the most windows? | count, extreme | facade | 0 | the facade with the most, or several joined by `, ` in the order top, bottom, left, right: `top, left`; `none` |
-| `bedroom_has_bathroom` | Does any bedroom have its own bathroom? | exist | plan | 2: `borders`, `borders` | `True`, `False` |
+| `exists_bedroom_with_bathroom` | Does any bedroom have its own bathroom? | exist | plan | 2: `borders`, `borders` | `True`, `False` |
+| `exists_window_in_room` | Do all the bedrooms have a window? | exist | plan | 1: `borders` | `True`, `False` |
+| `exists_furniture_in_room` | Does the bathroom have a bathtub? | exist | plan | 1: `borders` | `True`, `False` |
 | `exists_room_in_region` | Is there a bathroom in the top half of the plan? | exist | region | 1: `borders` | `True`, `False` |
 | `exists_furniture_in_region` | Is there a bathtub in the top left quarter of the layout? | exist | region | 0 | `True`, `False` |
 | `list_rooms_with_balcony` | Which rooms have a balcony? | list | plan | 2: `borders`, `borders` | the kind of every room with a door onto a balcony, joined by `, ` in the order living, kitchen, bedroom, bathroom, storage: `living, bedroom, bedroom`; `none` |
 | `list_facades_for_unique_room` | Which facades does the kitchen lie along? | list | facade | 1: `borders` | the facades it lies along, joined by `, ` in the order top, bottom, left, right: `top, left` |
+| `list_furniture_in_unique_room` | What furniture is in the living room? | list | plan | 1: `borders` | the class of every item in the room, repeated as often as there are, joined by `, ` in the vocabulary's order of furniture: `sofa, coffee table, dining, plant, plant`; `none` |
 | `entrance_location` | Where is the front door of the layout? | locate | region, facade | 0 | the facade it faces, then the region it lies in: `bottom top left`, `left left`, `top middle` |
 | `exists_window_in_entrance_wall` | Is there a window in the same wall as the front door? | exist | plan | 3: `in`, `joined`, `in` | `True`, `False` |
 
@@ -294,8 +297,23 @@ In the order of the table:
   whatever the order. When every place shares the most, the raw answer of an extreme lists all four and
   the sentence says that every facade or quarter has the same number; when no place has any, the answer
   is `none`.
-- **`bedroom_has_bathroom`** is asked of a plan with a bedroom. A bedroom has its own bathroom when a door
-  leads from it into a bathroom; the plan's other bathrooms open off the living room.
+- **`exists_bedroom_with_bathroom`** is asked of a plan with a bedroom. A bedroom has its own bathroom
+  when a door leads from it into a bathroom; the plan's other bathrooms open off the living room.
+- **`exists_window_in_room`** asks whether a room borders a window, for every kind of room the plan has,
+  balconies left out. Of a kind the plan has one of, it asks about that room ("Does the kitchen have a
+  window?"); of a kind it has several of, whether every one of them does ("Do both bedrooms have a
+  window?", "Do all the bedrooms have a window?"), so that it never has to tell them apart. `False` then
+  means that at least one of them has none. Most rooms have a window, so the questions of a plan are
+  picked by answer, `True` and `False` alike.
+- **`exists_furniture_in_room`** asks the same of furniture, balconies among the rooms, and only about
+  what a room of the kind may have or not: a living room's armchair, coffee table, TV, dining table,
+  shelves, plant, and the sink and fridge of a kitchenette; a kitchen's dining table and fridge; a
+  bedroom's nightstand, wardrobe and desk; a bathroom's bathtub, shower and washer; a balcony's bistro
+  table and plant. What every room of a kind has, such as a bedroom's bed, and what none has, would answer
+  the same in every plan; a storage room has only shelves and is not asked about. The record does not
+  link furniture to rooms: an item is in the room that encloses the middle of its box, the room's area
+  closed by the walls it `borders` and the item's place read from its points. Answers are picked as for
+  `exists_window_in_room`.
 - **`exists_room_in_region`** and **`exists_furniture_in_region`** ask about the 6 kinds of room and the 21
   classes of furniture, each in the 4 halves and the 4 quarters. The answer is `True` when one lies
   clearly in the region. They are not asked when none does but one lies partly there, as the drawing would
@@ -308,6 +326,15 @@ In the order of the table:
   them, when that room borders an outside wall: the living room always, a kitchen or storage room when
   there is one, a bedroom or bathroom only in a plan with just one. A room lies along a facade when it
   borders an outside wall facing that way; which way the wall faces is read from its points.
+- **`list_furniture_in_unique_room`** asks what a room holds, for a kind the plan has a single room of,
+  balconies among them: the living room always, a kitchen when there is one, a bedroom, bathroom or
+  balcony only in a plan with just one. A storage room has nothing but shelves and is not asked about.
+  Part of each list is what every room of the kind has, such as a bathroom's toilet and basin, but the
+  rest changes from plan to plan, so the whole list has to be read, with nothing left out and nothing
+  added. The raw answer repeats a class for every item, as `list_rooms_with_balcony` repeats a kind; the
+  sentence names each class once with how many: "The living room has a sofa, a coffee table, a dining
+  table and 2 plants." An item is in the room as `exists_furniture_in_room` places it. A balcony may
+  have nothing, and answers `none`.
 - **`entrance_location`** is asked of a plan with exactly one entrance and gives both facts on purpose:
   "The front door is on the bottom facade and lies in the top left quarter of the layout." The facade is
   always the raw answer's first word; the region is a quarter, a half when the entrance lies clearly on

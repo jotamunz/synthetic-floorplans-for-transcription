@@ -194,7 +194,40 @@
       "many": "{count} {rooms} open off the {living}."
     }
   },
-  "bedroom_has_bathroom": {
+  "exists_in_room": {
+    "questions": {
+      "one": [
+        "Does the {room} have {a_singular}?",
+        "Is there {a_singular} in the {room}?",
+        "Does the {room} have at least one {singular}?"
+      ],
+      "both": [
+        "Do both {rooms} have {a_singular}?",
+        "Does each of the two {rooms} have {a_singular}?",
+        "Is there {a_singular} in both {rooms}?"
+      ],
+      "all": [
+        "Do all the {rooms} have {a_singular}?",
+        "Does every {room} have {a_singular}?",
+        "Is there {a_singular} in each of the {rooms}?"
+      ]
+    },
+    "answers": {
+      "one": {
+        "yes": "Yes, the {room} has {a_singular}.",
+        "no": "No, the {room} has no {singular}."
+      },
+      "both": {
+        "yes": "Yes, both {rooms} have {a_singular}.",
+        "no": "No, at least one of the {rooms} has no {singular}."
+      },
+      "all": {
+        "yes": "Yes, every {room} has {a_singular}.",
+        "no": "No, at least one of the {rooms} has no {singular}."
+      }
+    }
+  },
+  "exists_bedroom_with_bathroom": {
     "questions": [
       "Does any {bedroom} have its own {bathroom}?",
       "Is there a {bedroom} with an en-suite {bathroom}?",
@@ -233,6 +266,22 @@
     "answers": {
       "one": "The {room} lies along {facades} only.",
       "many": "The {room} lies along {facades}."
+    }
+  },
+  "list_furniture_in_unique_room": {
+    "questions": [
+      "What furniture is in the {room}?",
+      "Which furniture does the {room} have?",
+      "List the furniture in the {room} of the {plan}.",
+      "What is the {room} furnished with?"
+    ],
+    "items": {
+      "one": "{a_singular}",
+      "many": "{count} {plural}"
+    },
+    "answers": {
+      "some": "The {room} has {listed}.",
+      "none": "The {room} has no furniture."
     }
   },
   "exists_window_in_entrance_wall": {

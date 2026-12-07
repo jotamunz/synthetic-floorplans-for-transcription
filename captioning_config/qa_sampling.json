@@ -24,9 +24,12 @@
     "most_windows_on_facade": 1,
     "exists_window_in_entrance_wall": 1,
     "count_total_rooms_from_living_room": 1,
-    "bedroom_has_bathroom": 1,
+    "exists_bedroom_with_bathroom": 1,
+    "exists_window_in_room": 1,
+    "exists_furniture_in_room": 1,
     "list_rooms_with_balcony": 1,
     "list_facades_for_unique_room": 1,
+    "list_furniture_in_unique_room": 1,
     "exists_room_in_region": 1,
     "exists_furniture_in_region": 1,
     "entrance_location": 1

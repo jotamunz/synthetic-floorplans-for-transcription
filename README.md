@@ -148,7 +148,7 @@ set's class names in `captioning_config/shared_vocabulary.json`, shared by every
 
 The same plans, each with its true record, a conversation of ten questions about the plan, answered in
 sentences, and the same questions again with their family, what answering them takes (operations, frame
-and how many relations they follow) and their answers as plain values. The questions come from 30
+and how many relations they follow) and their answers as plain values. The questions come from 33
 families, from counting windows on a facade to whether the wall with the entrance has a window, and are
 asked of the drawing and the record together, `<image>` and then `<record>` opening the first question.
 See [its card](dataset_cards/synthetic-floorplans-qa.md).

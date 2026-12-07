@@ -450,6 +450,41 @@ def phrase_windows_in_room(rng: random.Random, target: dict, count: int) -> tupl
     return question, words["answers"][number][form].format(**names)
 
 
+#: The furniture a room of each kind may have or not, as `furnish.py` places it: what every room of the kind
+#: has, such as a bedroom's bed, and what none has, such as a bedroom's toilet, would answer the same in
+#: every plan. A living room's kitchenette is asked about by its sink and fridge only, as its counter and
+#: hob come with the sink. A storage room has nothing but shelves.
+OPTIONAL_FURNITURE = {
+    "living": ("armchair", "coffee table", "tv", "dining", "shelves", "plant", "sink", "fridge"),
+    "kitchen": ("dining", "fridge"),
+    "bedroom": ("nightstand", "wardrobe", "desk"),
+    "bathroom": ("bathtub", "shower", "washer"),
+    "storage": (),
+    "balcony": ("bistro", "plant"),
+}
+
+
+def every_room_has(facts: Facts, kind: str, item: str) -> bool:
+    """Whether every room of a kind, balconies among them, has a window or a piece of furniture of a
+    class: a window it borders, furniture whose box has its middle in it."""
+    return all(facts.room_openings[room][item] + facts.room_furniture[room][item] > 0
+               for room in facts.room_nodes if facts.record["nodes"][room]["class"] == kind)
+
+
+def phrase_every_room_has(rng: random.Random, target: dict, has: bool) -> tuple:
+    """'Does the kitchen have a window?' 'Yes, the kitchen has a window.' Of a kind the plan has several of,
+    every room is asked about: 'Do both bedrooms have a desk?', 'Does every bedroom have a window?' 'No, at
+    least one of the bedrooms has no windows.'"""
+    words = VOCABULARY["exists_in_room"]
+    singular, plural = class_name(rng, target["class"])
+    room, rooms = class_name(rng, target["room"])
+    number = "one" if target["rooms"] == 1 else "both" if target["rooms"] == 2 else "all"
+    names = {"singular": singular, "plural": plural, "a_singular": with_article(singular), "room": room,
+             "rooms": rooms}
+    question = rng.choice(words["questions"][number]).format(**names)
+    return question, words["answers"][number]["yes" if has else "no"].format(**names)
+
+
 def phrase_outline_corners(rng: random.Random, target: dict, count: int) -> tuple:
     """'How many corners does the outline of the plan have?' 'The outline of the plan has 8 corners.'"""
     words = VOCABULARY["count_outline_corners"]
@@ -489,9 +524,9 @@ def phrase_rooms_off_living_room(rng: random.Random, target: dict, count: int) -
     return question, words["answers"][form].format(**names)
 
 
-def phrase_bedroom_has_bathroom(rng: random.Random, target: dict, has: bool) -> tuple:
+def phrase_bedroom_with_bathroom(rng: random.Random, target: dict, has: bool) -> tuple:
     """'Does any bedroom have its own bathroom?' 'Yes, a bedroom has its own bathroom.'"""
-    words = VOCABULARY["bedroom_has_bathroom"]
+    words = VOCABULARY["exists_bedroom_with_bathroom"]
     bedroom, bedrooms = class_name(rng, "bedroom")
     names = {"bedroom": bedroom, "bedrooms": bedrooms, "bathroom": class_name(rng, "bathroom")[0]}
     question = rng.choice(words["questions"]).format(**names)
@@ -548,6 +583,31 @@ def phrase_room_facades(rng: random.Random, target: dict, sides: str) -> tuple:
     answer = words["answers"]["one" if len(facades) == 1 else "many"].format(
         facades=listed(short_facade_names(rng, facades)), **names)
     return question, answer[0].upper() + answer[1:]
+
+
+def room_furniture_listed(facts: Facts, kind: str) -> str:
+    """The furniture of the plan's only room of a kind, one class name for each item, in the order of
+    `FURNITURE`: 'sofa, coffee table, plant, plant'; 'none' when it has none."""
+    room = next(room for room in facts.room_nodes if facts.record["nodes"][room]["class"] == kind)
+    found = facts.room_furniture[room]
+    return ", ".join(item for item in FURNITURE for _ in range(found[item])) or "none"
+
+
+def phrase_room_furniture(rng: random.Random, target: dict, items: str) -> tuple:
+    """'What furniture is in the living room?' 'The living room has a sofa, a coffee table and 2 plants.'
+    Each class is named once, with how many of it there are, read back from the answer's value."""
+    words = VOCABULARY["list_furniture_in_unique_room"]
+    names = {"room": class_name(rng, target["room"])[0], "plan": plan_name(rng)}
+    question = rng.choice(words["questions"]).format(**names)
+    if items == "none":
+        return question, words["answers"]["none"].format(**names)
+    counts = Counter(items.split(", "))
+    named = []
+    for item, count in counts.items():
+        singular, plural = class_name(rng, item)
+        named.append(words["items"]["one" if count == 1 else "many"].format(
+            a_singular=with_article(singular), plural=plural, count=count))
+    return question, words["answers"]["some"].format(listed=listed(named), **names)
 
 
 def count_in_plan_family(name: str, kinds: tuple) -> Family:
@@ -760,11 +820,28 @@ FAMILIES = [
                [VOCABULARY["facades"]["sides"][facade] for facade in FACADES], short_facade_names(rng, FACADES), most)),
 
     # EXISTS IN PLAN
-    # Whether any bedroom has a door into a bathroom, its own.
-    Family(name="bedroom_has_bathroom", operations=("exist",), frame=("plan",), relations=2,
+    # Whether any bedroom has a door into a bathroom of its own.
+    Family(name="exists_bedroom_with_bathroom", operations=("exist",), frame=("plan",), relations=2,
            find_targets=lambda facts: [{"room": "bedroom"}] if facts.counts["bedroom"] else [],
            compute_answer=lambda facts, target: any(facts.room_ensuites.values()),
-           phrase=phrase_bedroom_has_bathroom),
+           phrase=phrase_bedroom_with_bathroom),
+
+    # EXISTS IN ROOM
+    # Wether a room or all of its kind have a window. Balconies left out.
+    Family(name="exists_window_in_room", operations=("exist",), frame=("plan",), relations=1,
+           balance=(),
+           find_targets=lambda facts: [{"class": "window", "room": kind, "rooms": facts.counts[kind]}
+                                       for kind in without(ROOMS, "balcony") if facts.counts[kind]],
+           compute_answer=lambda facts, target: every_room_has(facts, target["room"], target["class"]),
+           phrase=phrase_every_room_has),
+    # Whether a room or all of its kind have a piece of furniture.
+    Family(name="exists_furniture_in_room", operations=("exist",), frame=("plan",), relations=1,
+           balance=(),
+           find_targets=lambda facts: [{"class": item, "room": kind, "rooms": facts.counts[kind]}
+                                       for kind, items in OPTIONAL_FURNITURE.items() if facts.counts[kind]
+                                       for item in items],
+           compute_answer=lambda facts, target: every_room_has(facts, target["room"], target["class"]),
+           phrase=phrase_every_room_has),
 
     # EXISTS IN REGION
     # Whether there is a kind of room or a piece of furniture in a half or a quarter of the plan.
@@ -779,12 +856,20 @@ FAMILIES = [
            phrase=phrase_rooms_with_balcony),
 
     # LIST IN FACADE
-    # Which facades a room lies along.
+    # Which facades a room that only appears once in the plan lies along.
     Family(name="list_facades_for_unique_room", operations=("list",), frame=("facade",), relations=1,
            find_targets=lambda facts: [{"room": kind} for kind in ROOMS
                                        if facts.counts[kind] == 1 and room_facades(facts, kind)],
            compute_answer=lambda facts, target: room_facades(facts, target["room"]),
            phrase=phrase_room_facades),
+
+    # LIST IN ROOM
+    # What furniture a room that only appears once in the plan has, or 'none' when it has none.
+    Family(name="list_furniture_in_unique_room", operations=("list",), frame=("plan",), relations=1,
+           find_targets=lambda facts: [{"room": kind} for kind in without(ROOMS, "storage")
+                                       if facts.counts[kind] == 1],
+           compute_answer=lambda facts, target: room_furniture_listed(facts, target["room"]),
+           phrase=phrase_room_furniture),
 
     # LOCATION
     # Where the plan's entrance is: the facade it faces and the part of the plan it lies in.
