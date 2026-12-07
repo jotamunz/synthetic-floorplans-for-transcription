@@ -85,7 +85,7 @@ def columns(record: dict) -> dict:
         turns += [{"from": "human", "value": f"{IMAGE_TOKEN}\n{RECORD_TOKEN}\n{question}" if not turns else question},
                   {"from": "gpt", "value": answer}]
         questions.append({"family": family.name, "operations": list(family.operations), "frame": list(family.frame),
-                          "relations": family.relations, "question": question, "answer": str(value)})
+                          "relations": family.relations_of(target), "question": question, "answer": str(value)})
     return {"conversations": turns, "questions": questions}
 
 

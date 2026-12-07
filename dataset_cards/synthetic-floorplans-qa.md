@@ -88,8 +88,8 @@ An illustrative row (its words are drawn at random, so a built row reads differe
 ```
 
 `questions[i]` belongs to the `i`-th question of `conversations`, its `question` the same text without
-`<image>` and `<record>`. Its `family` is one of those [below](#question-families), and its `operations`, `frame` and
-`relations` are the family's. Its `answer` is the value the sentence was written from: a whole number in digits, `True` or
+`<image>` and `<record>`. Its `family` is one of those [below](#question-families), its `operations` and `frame` are the
+family's, and its `relations` those its target follows ([below](#what-a-question-takes)). Its `answer` is the value the sentence was written from: a whole number in digits, `True` or
 `False`, or one of the words listed for its family [below](#question-families).
 
 ## Conversations
@@ -136,7 +136,7 @@ The questions share a few terms, each with one meaning across the set.
   - **Furniture:** the 21 classes of the record's furniture nodes, from bed and sofa to sink and plant.
 
   The **entrance**, the plan's one outside door, belongs to no group: only the families about it,
-  `entrance_location` and `exists_windows_in_entrance_wall`, ask about it. A family asks about a
+  `entrance_location` and `exists_window_in_entrance_wall`, ask about it. A family asks about a
   whole group unless the tables below say it leaves some classes out. Each class is named with synonyms, such as "outside wall", "exterior wall" and "perimeter wall", or "entrance"
   and "front door"; the plan is "floor plan", "layout", "plan" and so on.
 - **Walls and wall segments.** A *wall* is a straight wall as the drawing shows it. A *wall segment* is a
@@ -177,118 +177,133 @@ targets name them.
 
 ### What a question takes
 
-Instead of one category, every question carries three descriptions of what answering it takes, the same
-for every question of a family:
+Every question carries three descriptions of what answering it takes: operations and frame are the same
+for every question of a family, relations can depend on its target.
 
-- **operations**, what the answer computes, in order: `exist`, `count`, `compare`, `extreme` (the most)
-  or `locate`. Comparisons and extremes count first, so they start with `count`.
+- **operations**, what the answer computes, in order: `exist`, `count`, `compare`, `extreme` (the most),
+  `locate` or `list`. Comparisons and extremes count first, so they start with `count`.
 - **frame**, the spatial filters the question applies: `plan` for the whole plan, `region` for where
   something lies, `facade` for where it faces and `direction` for which way it runs.
-- **relations**, how many relations between entities the answer follows: an opening standing `in` a
-  wall, walls `joined` where they meet, or a room's walls and openings. Filtering and counting follow none.
+- **relations**, how many of the record's relationships the answer follows: an opening standing `in` a
+  wall segment, wall segments `joined` where they meet, or a wall or opening that `borders` a room. They
+  are counted as the record's tokens link its nodes, not as a person reads the drawing, so that the set
+  shows how much the relationship tokens help. What a node's own class and points tell follows none: how
+  many there are, which way one runs, where it lies, the facade it faces. Three rules follow:
+  - **A whole wall is one relationship.** The record holds walls as segments, linked by `joined` where one
+    carries on from another, so a question about walls as the drawing shows them follows `joined` once,
+    and the same question about segments does not.
+  - **A room's position is one relationship.** A room node has no points; it lies where the walls and
+    openings it `borders` do.
+  - **Passing through a door is two relationships:** room, door and room are linked by two `borders`.
 
-| family | operations | frame | relations |
-|---|---|---|---|
-| `exists_room_in_region`, `exists_furniture_in_region` | exist | region | 0 |
-| `count_structures_in_plan`, `count_rooms_in_plan`, `count_furniture_in_plan` | count | plan | 0 |
-| `count_structures_by_direction` | count | plan, direction | 0 |
-| `count_openings_in_region`, `count_rooms_in_region`, `count_furniture_in_region` | count | region | 0 |
-| `count_windows_on_facade` | count | facade | 0 |
-| `count_total_rooms` | count | plan | 0 |
-| `compare_openings_in_plan` | count, compare | plan | 0 |
-| `compare_openings_in_region` | count, compare | region | 0 |
-| `difference_openings_in_plan` | count, compare | plan | 0 |
-| `compare_structures_by_direction` | count, compare | plan, direction | 0 |
-| `compare_windows_between_facades` | count, compare | facade | 0 |
-| `compare_openings_between_regions` | count, compare | region | 0 |
-| `most_windows_on_facade` | count, extreme | facade | 0 |
-| `most_opening_in_region` | count, extreme | region | 0 |
-| `entrance_location` | locate | region, facade | 0 |
-| `count_outline_corners` | count | plan | 1 |
-| `count_inside_walls_meeting_facade` | count | facade | 1 |
-| `count_walls_with_openings` | count | plan | 1 |
-| `count_total_rooms_with_windows` | count | plan | 1 |
-| `exists_windows_in_entrance_wall` | exist | plan | 2 |
-| `count_windows_in_room` | count | plan | 1 |
+### Families
 
-A question following relations takes more than reading each element on its own: "How many walls have
-windows?" follows each window to the wall it stands in, one relation, and "Is there a window in the same
-wall as the front door?" follows the entrance to its wall and that wall to its windows, two.
+The families in the order `qa_families.py` lists them. A family whose targets follow different numbers of
+relationships has a row for each, with an example of its own, its name on the first. The relations column gives the number and
+the relationships followed.
 
-### Existence and counting
+| family | example | operations | frame | relations | raw answers |
+|---|---|---|---|---|---|
+| `count_outline_corners` | How many corners does the outline of the plan have? | count | plan | 1: `joined` | a whole number, `4` or more |
+| `count_inside_walls_meeting_facade` | How many interior walls meet the left facade of the plan? | count | facade | 2: `joined`, `joined` | a whole number, `0` or more |
+| `count_structures_in_plan` | How many interior walls does the layout have? | count | plan | 1: `joined` | a whole number, `0` or more |
+|  | How many doors does the layout have? | count | plan | 0 | a whole number, `0` or more |
+| `count_rooms_in_plan` | How many bedrooms are there in the plan? | count | plan | 0 | a whole number, `0` or more |
+| `count_furniture_in_plan` | How many beds does the layout have? | count | plan | 0 | a whole number, `0` or more |
+| `count_structures_by_direction` | How many vertical exterior walls are there in the plan? | count | plan, direction | 1: `joined` | a whole number, `0` or more |
+|  | How many vertical doors are there in the plan? | count | plan, direction | 0 | a whole number, `0` or more |
+| `count_total_rooms` | How many rooms are there in the layout? | count | plan | 0 | a whole number, `1` or more |
+| `count_total_rooms_with_windows` | How many rooms have at least one window? | count | plan | 1: `borders` | a whole number, `0` or more |
+| `count_walls_with_openings` | How many exterior walls have windows? | count | plan | 2: `in`, `joined` | a whole number, `0` or more |
+|  | How many partition wall segments do not have any doors? | count | plan | 1: `in` | a whole number, `0` or more |
+| `compare_openings_in_plan` | Are there more windows or doors in the plan? | count, compare | plan | 0 | `window`, `door`, `same` |
+| `difference_openings_in_plan` | How many more windows than doors does the plan have? | count, compare | plan | 0 | a whole number, the first class's count less the second's: negative when fewer, `0` when as many |
+| `compare_structures_by_direction` | Are there more horizontal or vertical interior walls in the plan? | count, compare | plan, direction | 1: `joined` | `horizontal`, `vertical`, `same` |
+|  | Are there more horizontal or vertical doors in the plan? | count, compare | plan, direction | 0 | `horizontal`, `vertical`, `same` |
+| `count_total_rooms_from_living_room` | How many rooms open off the living room? | count | plan | 2: `borders`, `borders` | a whole number, `0` or more |
+| `count_windows_in_room` | How many windows does the kitchen have? | count | plan | 1: `borders` | a whole number, `0` or more |
+| `count_openings_in_region` | How many doors are there in the bottom left quarter of the floor plan? | count | region | 0 | a whole number, `0` or more |
+| `count_rooms_in_region` | How many bedrooms are there in the right half of the plan? | count | region | 1: `borders` | a whole number, `0` or more |
+| `count_furniture_in_region` | How many plants are there in the top half of the layout? | count | region | 0 | a whole number, `0` or more |
+| `compare_openings_in_region` | Are there more windows or doors in the top left quarter of the plan? | count, compare | region | 0 | `window`, `door`, `same` |
+| `most_opening_in_region` | Which quarter of the plan has the most doors? | count, extreme | region | 0 | the quarter with the most, or several joined by `, ` in the order top left, top right, bottom left, bottom right; `none` |
+| `compare_openings_between_regions` | Are there more doors in the top half or in the bottom half of the plan? | count, compare | region | 0 | the region with more, one of the two asked; `same` |
+| `count_windows_on_facade` | How many windows does the top facade of the plan have? | count | facade | 0 | a whole number, `0` or more |
+| `compare_windows_between_facades` | Are there more windows on the left facade or on the top facade of the plan? | count, compare | facade | 0 | the facade with more, one of the two asked; `same` |
+| `most_windows_on_facade` | Which facade of the plan has the most windows? | count, extreme | facade | 0 | the facade with the most, or several joined by `, ` in the order top, bottom, left, right: `top, left`; `none` |
+| `bedroom_has_bathroom` | Does any bedroom have its own bathroom? | exist | plan | 2: `borders`, `borders` | `True`, `False` |
+| `exists_room_in_region` | Is there a bathroom in the top half of the plan? | exist | region | 1: `borders` | `True`, `False` |
+| `exists_furniture_in_region` | Is there a bathtub in the top left quarter of the layout? | exist | region | 0 | `True`, `False` |
+| `list_rooms_with_balcony` | Which rooms have a balcony? | list | plan | 2: `borders`, `borders` | the kind of every room with a door onto a balcony, joined by `, ` in the order living, kitchen, bedroom, bathroom, storage: `living, bedroom, bedroom`; `none` |
+| `list_facades_for_unique_room` | Which facades does the kitchen lie along? | list | facade | 1: `borders` | the facades it lies along, joined by `, ` in the order top, bottom, left, right: `top, left` |
+| `entrance_location` | Where is the front door of the layout? | locate | region, facade | 0 | the facade it faces, then the region it lies in: `bottom top left`, `left left`, `top middle` |
+| `exists_window_in_entrance_wall` | Is there a window in the same wall as the front door? | exist | plan | 3: `in`, `joined`, `in` | `True`, `False` |
 
-| family | asks | targets | raw answers |
-|---|---|---|---|
-| `exists_room_in_region` | Is there a bathroom in the top half of the plan? | the 6 kinds of room × 4 halves and 4 quarters | `True`, `False` |
-| `exists_furniture_in_region` | Is there a bathtub in the top left quarter of the layout? | the 21 classes of furniture × 4 halves and 4 quarters | `True`, `False` |
-| `count_structures_in_plan` | How many interior walls does the layout have? | the structures: outside wall, inside wall, outside wall segment, inside wall segment, door, window | a whole number, `0` or more |
-| `count_rooms_in_plan` | How many bedrooms are there in the plan? | the 6 kinds of room, balconies among them | a whole number, `0` or more |
-| `count_furniture_in_plan` | How many beds does the layout have? | the 21 classes of furniture | a whole number, `0` or more |
-| `count_structures_by_direction` | How many vertical doors are there in the plan? | the structures × horizontal, vertical | a whole number, `0` or more |
-| `count_openings_in_region` | How many doors are there in the bottom left quarter of the floor plan? | door, window × 4 halves and 4 quarters | a whole number, `0` or more |
-| `count_rooms_in_region` | How many bedrooms are there in the right half of the plan? | the 6 kinds of room × 4 halves and 4 quarters | a whole number, `0` or more |
-| `count_furniture_in_region` | How many plants are there in the top half of the layout? | the 21 classes of furniture × 4 halves and 4 quarters | a whole number, `0` or more |
-| `count_windows_on_facade` | How many windows does the top facade of the plan have? | window × 4 facades | a whole number, `0` or more |
-| `count_total_rooms` | How many rooms are there in the layout? | the plan | a whole number, `1` or more: the record's rooms, balconies left out |
+### Notes on the families
 
-### Comparisons and extremes
+In the order of the table:
 
-| family | asks | targets | raw answers |
-|---|---|---|---|
-| `compare_openings_in_plan` | Are there more windows or doors in the plan? | window–door | `window`, `door`, `same` |
-| `compare_openings_in_region` | Are there more windows or doors in the top left quarter of the plan? | window–door × 4 halves and 4 quarters | `window`, `door`, `same` |
-| `difference_openings_in_plan` | How many more windows than doors does the plan have? | window–door, asked both ways round | a whole number, the first class's count less the second's: positive when there are more, negative when fewer, `0` when as many |
-| `compare_structures_by_direction` | Are there more horizontal or vertical doors in the plan? | the structures but outside walls: inside wall, outside wall segment, inside wall segment, door, window | `horizontal`, `vertical`, `same` |
-| `compare_windows_between_facades` | Are there more windows on the left facade or on the top facade of the plan? | window × the 6 pairs of facades | the facade with more, one of the two asked; `same` |
-| `compare_openings_between_regions` | Are there more doors in the top half or in the bottom half of the plan? | door, window × top–bottom, left–right and the 6 pairs of quarters | the region with more, one of the two asked; `same` |
-| `most_windows_on_facade` | Which facade of the plan has the most windows? | window | the facade with the most; several, joined by `, ` in the order top, bottom, left, right, when they share it (`top, left`); `none` when no facade has any |
-| `most_opening_in_region` | Which quarter of the plan has the most doors? | door, window; quarters only, as halves overlap | the quarter with the most; several, joined by `, ` in the order top left, top right, bottom left, bottom right, when they share it; `none` when no quarter has any |
-
-The two places of a comparison, and the two classes of `compare_openings_in_plan`, are asked about in either
-order; the raw answer names the one with more whatever the order. When every place shares the most, the raw
-answer lists all four and the sentence says that every facade or quarter has the same number; when no
-place has any, the answer is `none`.
-
-The comparisons and extremes above that count in halves or quarters are not asked when every place they count has none of the class only because what the plan has of it lies in
-the central band beside those places: the drawing would show it there while the answer says there is none.
-So `none`, and `same` for two places with none, mean that the plan has none of the class there or nearby,
-not even in the band. The existence and counting questions about regions are asked as they are.
-
-### Location
-
-| family | asks | targets | raw answers |
-|---|---|---|---|
-| `entrance_location` | Where is the front door of the layout? | the entrance, in a plan with exactly one | the facade it faces, then the region it lies in, separated by a space: `bottom top left`, `left left`, `top middle`. The region is a quarter, a half when it lies clearly on one axis only, or `middle` when it lies on neither |
-
-`entrance_location` gives both facts on purpose: "The front door is on the bottom facade and lies in the
-top left quarter of the layout." The facade is always the raw answer's first word.
-
-### Following relations
-
-| family | asks | targets | raw answers |
-|---|---|---|---|
-| `count_outline_corners` | How many corners does the outline of the plan have? | the plan | a whole number, `4` or more |
-| `count_inside_walls_meeting_facade` | How many interior walls meet the left facade of the plan? | 4 facades | a whole number, `0` or more |
-| `count_walls_with_openings` | How many exterior walls have windows? / How many partition wall segments do not have any doors? | outside wall, outside wall segment × window; inside wall, inside wall segment × door; each × with, without | a whole number, `0` or more |
-| `count_total_rooms_with_windows` | How many rooms have at least one window? / How many rooms are without windows? | window × with, without | a whole number, `0` or more |
-| `exists_windows_in_entrance_wall` | Is there a window in the same wall as the front door? | window, in a plan with exactly one entrance | `True`, `False` |
-| `count_windows_in_room` | How many windows does the kitchen have? / How many windows do the bedrooms have in total? | every kind of room the plan has, balconies among them | a whole number, `0` or more |
-
-- An outline's corners are where it turns, outwards or inwards, so a set-back adds corners; where an
-  inside wall meets a facade is not a corner.
-- An inside wall meets a facade when one of its ends runs into an outside wall facing that way, as the
-  record's `joined` relationship says; a wall meeting two facades counts for both.
-- `count_walls_with_openings` counts walls or wall segments, as its target says, and `count_total_rooms_with_windows`
-  rooms, balconies left out; for a target *without*, they count those that have none of the class. Of one class, those with
-  and those without add up to all of that kind. Having one is said several ways, such as "have windows",
-  "have at least one window" and "have one or more windows", and not having one as "have no windows",
-  "do not have any windows" and "are without windows".
-- `exists_windows_in_entrance_wall` asks about the whole wall, as the drawing shows it.
-- `count_windows_in_room` counts the windows bordering the rooms of a kind, as the record's `borders`
-  relationship says. Of a kind the plan has one of, it asks about that room; of a kind it has several of,
-  such as two bedrooms, about all of them together, so that the question never has to tell them apart.
+- **`count_outline_corners`** counts where the outline turns, outwards or inwards, so a set-back adds
+  corners; where an inside wall meets a facade is not a corner.
+- **`count_inside_walls_meeting_facade`** counts the inside walls with an end running into an outside wall
+  facing that way, one `joined` to make the inside wall whole and one to the outside wall; a wall meeting
+  two facades counts for both. Asked of all 4 facades.
+- **`count_structures_in_plan`** and **`count_structures_by_direction`** ask about every structure: outside
+  and inside walls, follow one `joined`; their segments, doors and windows none. The second asks each
+  horizontal and vertical.
+- **`count_rooms_in_plan`** asks about the 6 kinds of room, balconies among them, and
+  **`count_furniture_in_plan`** about the 21 classes of furniture.
+- **`count_total_rooms`** counts the record's rooms, balconies left out.
+- **`count_total_rooms_with_windows`** and **`count_walls_with_openings`** ask about those with an opening
+  and those without; of one class, the two add up to all of that kind. `count_total_rooms_with_windows`
+  counts rooms, balconies left out. `count_walls_with_openings` asks outside walls and their segments
+  about windows, inside walls and their segments about doors. Having one is said several ways, such as
+  "have windows", "have at least one window" and "have one or more windows", and not having one as "have
+  no windows", "do not have any windows" and "are without windows".
+- **`compare_openings_in_plan`** and **`difference_openings_in_plan`** ask about windows and doors, in
+  either order; the difference is the first asked less the second.
+- **`compare_structures_by_direction`** asks about every structure but outside walls, which run as often
+  one way as the other.
+- **`count_total_rooms_from_living_room`** counts the rooms with a door into the living room, balconies
+  left out.
+- **`count_windows_in_room`** counts the windows bordering the rooms of a kind. Of a kind the plan has one
+  of, it asks about that room; of a kind it has several of, such as two bedrooms, about all of them
+  together ("How many windows do the bedrooms have in total?"), so that it never has to tell them apart.
   Balconies are asked about by name, though they are no rooms: they never have a window, so they answer
-  `0` ("The balcony has no windows.").
+  `0`.
+- **`count_openings_in_region`**, **`count_rooms_in_region`** and **`count_furniture_in_region`** ask
+  about doors and windows, the 6 kinds of room and the 21 classes of furniture, each in the 4 halves and
+  the 4 quarters.
+- **`compare_openings_in_region`**, **`most_opening_in_region`** and **`compare_openings_between_regions`**
+  are not asked when every place they count has none of the class only because what the plan has of it
+  lies in the central band beside those places: the drawing would show it there while the answer says
+  there is none. So `none`, and `same` for two places with none, mean that the plan has none of the class
+  there or nearby. `most_opening_in_region` asks about quarters only, as halves overlap;
+  `compare_openings_between_regions` about the top and bottom halves, the left and right halves and the 6
+  pairs of quarters.
+- **`count_windows_on_facade`**, **`compare_windows_between_facades`** and **`most_windows_on_facade`**
+  count windows by the facade they face: the 4 facades, the 6 pairs of them, and all 4 at once.
+- The two places of a comparison are asked about in either order; the raw answer names the one with more
+  whatever the order. When every place shares the most, the raw answer of an extreme lists all four and
+  the sentence says that every facade or quarter has the same number; when no place has any, the answer
+  is `none`.
+- **`bedroom_has_bathroom`** is asked of a plan with a bedroom. A bedroom has its own bathroom when a door
+  leads from it into a bathroom; the plan's other bathrooms open off the living room.
+- **`exists_room_in_region`** and **`exists_furniture_in_region`** ask about the 6 kinds of room and the 21
+  classes of furniture, each in the 4 halves and the 4 quarters.
+- **`list_rooms_with_balcony`** lists one kind per room with a balcony, and its sentence names each kind
+  by how many of the plan's rooms of it have one, so that it never has to tell rooms of a kind apart:
+  "The living room and one of the bedrooms have a balcony."
+- **`list_facades_for_unique_room`** asks about a kind the plan has a single room of, balconies among
+  them, when that room borders an outside wall: the living room always, a kitchen or storage room when
+  there is one, a bedroom or bathroom only in a plan with just one. A room lies along a facade when it
+  borders an outside wall facing that way; which way the wall faces is read from its points.
+- **`entrance_location`** is asked of a plan with exactly one entrance and gives both facts on purpose:
+  "The front door is on the bottom facade and lies in the top left quarter of the layout." The facade is
+  always the raw answer's first word; the region is a quarter, a half when the entrance lies clearly on
+  one axis only, or `middle` when it lies on neither.
+- **`exists_window_in_entrance_wall`** is asked of a plan with exactly one entrance, about the whole wall
+  as the drawing shows it: the entrance `in` its segment, `joined` along the wall, and a window `in` it.
 
 ## Statistics
 

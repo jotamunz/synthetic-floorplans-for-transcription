@@ -13,9 +13,10 @@ against it.
 """
 
 import random
+from collections.abc import Callable
 from dataclasses import dataclass
 from itertools import combinations
-from typing import Any, Callable
+from typing import Any
 
 from captioning_utils import config
 from plan_facts import ENTRANCE, Entity, Facts
@@ -52,11 +53,16 @@ def without(group: tuple, *kinds: str) -> tuple:
 class Family:
     """A kind of question: what answering it takes, and three functions.
 
-    `operations` are what the answer computes, in order: `exist`, `count`, `compare`, `extreme` or
-    `locate`, comparisons and extremes counting first. `frame` is the spatial filters it applies: `plan`
+    `operations` are what the answer computes, in order: `exist`, `count`, `compare`, `extreme`, `locate`
+    or `list`, comparisons and extremes counting first. `frame` is the spatial filters it applies: `plan`
     for the whole plan, `region` where something lies, `facade` where it faces, `direction` which way it
-    runs. `relations` is how many relations between entities the answer follows, `in`, `joined` or a room's
-    walls; filtering and counting follow none.
+    runs. `relations` is how many relationships of the record the answer follows, `in`, `joined` or
+    `borders`, counted as the record's tokens link its nodes, not as a person reads the drawing: what a
+    node's class or points tell follows none, such as its count, its direction, where it lies or the facade
+    it faces. A whole wall is one relationship: the record holds a wall as segments, linked by `joined`
+    where one carries on from another, so asking about walls as the drawing shows them follows `joined`
+    once, and about their segments does not. A family whose targets follow different numbers, such as
+    walls and segments, gives `relations` as a function of the target; `relations_of` reads either.
 
     `find_targets` lists every target a plan can be asked about, `compute_answer` works out the answer for
     one as a value, and `phrase` puts question and answer in words, the answer as a whole sentence. The
@@ -71,12 +77,26 @@ class Family:
     name: str
     operations: tuple
     frame: tuple
-    relations: int
+    relations: int | Callable[[dict], int]
     find_targets: Callable[[Facts], list]
     compute_answer: Callable[[Facts, dict], Any]
     phrase: Callable[[random.Random, dict, Any], tuple]
     balance: tuple | None = None
     bucket: Callable[[Any], str] = str
+
+    def relations_of(self, target: dict) -> int:
+        """How many relationships a question of this family about a target follows."""
+        return self.relations(target) if callable(self.relations) else self.relations
+
+
+#: The classes of walls as the drawing shows them, each a chain of the record's segments.
+WHOLE_WALLS = ("outside wall", "inside wall")
+
+
+def wall_hop(kind: str) -> int:
+    """The relationship asking about a class takes before anything else: one `joined` for a whole wall,
+    none for a wall segment or anything else."""
+    return int(kind in WHOLE_WALLS)
 
 
 def count_bucket(count: int) -> str:
@@ -331,7 +351,7 @@ def entrance_wall_has(facts: Facts, kind: str) -> bool:
 def phrase_entrance_wall_has(rng: random.Random, target: dict, has: bool) -> tuple:
     """'Is there a window in the same wall as the front door?' 'Yes, the wall with the front door has a
     window too.'"""
-    words = VOCABULARY["exists_windows_in_entrance_wall"]
+    words = VOCABULARY["exists_window_in_entrance_wall"]
     singular, plural = class_name(rng, target["class"])
     names = {"singular": singular, "plural": plural, "a_singular": with_article(singular),
              "entrance": class_name(rng, ENTRANCE)[0], "plan": plan_name(rng)}
@@ -414,20 +434,103 @@ def phrase_walls_meeting_facade(rng: random.Random, target: dict, count: int) ->
     return question, words["answers"][form].format(**names)
 
 
+def living_room(facts: Facts) -> int | None:
+    """The position in the record of the plan's living room; None for a plan without one."""
+    return next((room for room in facts.room_nodes if facts.record["nodes"][room]["class"] == "living"), None)
+
+
+def count_rooms_off(facts: Facts, room: int) -> int:
+    """How many rooms have a door into a room, balconies left out: the rooms the doors it `borders` lead to."""
+    return sum(other in facts.rooms for other in facts.room_doors.get(room, []))
+
+
+def phrase_rooms_off_living_room(rng: random.Random, target: dict, count: int) -> tuple:
+    """'How many rooms open off the living room?' '4 rooms open off the living room.'"""
+    words = VOCABULARY["count_total_rooms_from_living_room"]
+    room, rooms = class_name(rng, "room")
+    names = {"room": room, "rooms": rooms, "living": class_name(rng, "living")[0], "count": count}
+    question = rng.choice(words["questions"]).format(**names)
+    form = "none" if count == 0 else "one" if count == 1 else "many"
+    return question, words["answers"][form].format(**names)
+
+
+def phrase_bedroom_has_bathroom(rng: random.Random, target: dict, has: bool) -> tuple:
+    """'Does any bedroom have its own bathroom?' 'Yes, a bedroom has its own bathroom.'"""
+    words = VOCABULARY["bedroom_has_bathroom"]
+    bedroom, bedrooms = class_name(rng, "bedroom")
+    names = {"bedroom": bedroom, "bedrooms": bedrooms, "bathroom": class_name(rng, "bathroom")[0]}
+    question = rng.choice(words["questions"]).format(**names)
+    return question, words["answers"]["yes" if has else "no"].format(**names)
+
+
+def rooms_with_balcony(facts: Facts) -> str:
+    """The kinds of the rooms that open onto a balcony, one for each room, in the order of `ROOMS`: 'living,
+    bedroom, bedroom'; 'none' when no room does."""
+    kinds = [facts.record["nodes"][room]["class"] for room, balconies in facts.room_balconies.items()
+             if balconies and room in facts.rooms]
+    return ", ".join(sorted(kinds, key=ROOMS.index)) or "none"
+
+
+def phrase_rooms_with_balcony(rng: random.Random, target: dict, listed_kinds: str) -> tuple:
+    """'Which rooms have a balcony?' 'The living room and one of the bedrooms have a balcony.' A kind is
+    named by how many of the plan's rooms of it have one: 'the kitchen' when it is its only one, 'one of
+    the bedrooms', '2 of the bedrooms', 'both bedrooms' or 'all the bedrooms'."""
+    words = VOCABULARY["list_rooms_with_balcony"]
+    names = {"rooms": class_name(rng, "room")[1], "balcony": class_name(rng, "balcony")[0], "plan": plan_name(rng)}
+    question = rng.choice(words["questions"]).format(**names)
+    if listed_kinds == "none":
+        return question, words["answers"]["none"].format(room=class_name(rng, "room")[0], **names)
+    kinds = listed_kinds.split(", ")
+    named = []
+    for kind in dict.fromkeys(kinds):
+        listed_count, plan_count = kinds.count(kind), target["counts"][kind]
+        singular, plural = class_name(rng, kind)
+        form = ("the_only" if plan_count == 1 else "one_of" if listed_count == 1 else
+                "both" if plan_count == 2 == listed_count else "all" if listed_count == plan_count else "some_of")
+        named.append(words["kinds"][form].format(singular=singular, plural=plural, count=listed_count))
+    form = "one" if len(kinds) == 1 else "many"
+    answer = words["answers"][form].format(listed=listed(named), **names)
+    return question, answer[0].upper() + answer[1:]
+
+
+def room_facades(facts: Facts, kind: str) -> str:
+    """The facades the plan's only room of a kind lies along, joined by ', ' in the order top, bottom, left,
+    right: those of the outside wall segments it `borders`; '' when it borders none."""
+    room = next(room for room in facts.room_nodes if facts.record["nodes"][room]["class"] == kind)
+    facades = {facts.facades[piece] for piece, rooms in facts.rooms_of.items()
+               if room in rooms and facts.record["nodes"][piece]["class"] == "outside wall"}
+    return ", ".join(VOCABULARY["facades"]["sides"][facade] for facade in sorted(facades))
+
+
+def phrase_room_facades(rng: random.Random, target: dict, sides: str) -> tuple:
+    """'Which facades does the kitchen lie along?' 'The kitchen lies along the top facade and the left
+    facade.'"""
+    words = VOCABULARY["list_facades_for_unique_room"]
+    room = class_name(rng, target["room"])[0]
+    facades = [VOCABULARY["facades"]["sides"].index(side) for side in sides.split(", ")]
+    names = {"room": room, "plan": plan_name(rng)}
+    question = rng.choice(words["questions"]).format(**names)
+    answer = words["answers"]["one" if len(facades) == 1 else "many"].format(
+        facades=listed(short_facade_names(rng, facades)), **names)
+    return question, answer[0].upper() + answer[1:]
+
+
 def count_in_plan_family(name: str, kinds: tuple) -> Family:
     """How many of a class the whole plan has, for each of `kinds`: walls as the drawing shows them, or wall
-    segments as the record holds them. Worded as `count_in_plan` in the vocabulary."""
-    return Family(name=name, operations=("count",), frame=("plan",), relations=0,
+    segments as the record holds them. Worded as `count_in_plan` in the vocabulary. A whole wall follows
+    `joined` once, anything else nothing."""
+    return Family(name=name, operations=("count",), frame=("plan",), relations=lambda target: wall_hop(target["class"]),
                   find_targets=lambda facts: [{"class": kind} for kind in kinds],
                   compute_answer=lambda facts, target: facts.counts[target["class"]],
                   phrase=lambda rng, target, count: phrase_count(rng, "count_in_plan", target["class"],
                                                                  {"plan": plan_name(rng)}, count))
 
 
-def count_in_region_family(name: str, kinds: tuple) -> Family:
+def count_in_region_family(name: str, kinds: tuple, relations: int = 0) -> Family:
     """How many of a class lie clearly in a half or a quarter of the plan, for each of `kinds`; a room lies
-    where the middle of its box does. Worded as `count_in_region` in the vocabulary."""
-    return Family(name=name, operations=("count",), frame=("region",), relations=0,
+    where the middle of its box does. Worded as `count_in_region` in the vocabulary. `relations` is 1 for
+    rooms, which have no points and lie where the walls and openings they `borders` do."""
+    return Family(name=name, operations=("count",), frame=("region",), relations=relations,
                   balance=("class",), bucket=count_bucket,
                   find_targets=lambda facts: [{"class": kind, "row": row, "column": column}
                                               for kind in kinds for row, column in REGIONS],
@@ -438,10 +541,10 @@ def count_in_region_family(name: str, kinds: tuple) -> Family:
                       {"region": region_name(rng, target["row"], target["column"], plan_name(rng))}, count))
 
 
-def exists_in_region_family(name: str, kinds: tuple) -> Family:
+def exists_in_region_family(name: str, kinds: tuple, relations: int = 0) -> Family:
     """Whether there is one of a class in a half or a quarter of the plan, for each of `kinds`. Worded as
-    `exists_in_region` in the vocabulary."""
-    return Family(name=name, operations=("exist",), frame=("region",), relations=0,
+    `exists_in_region` in the vocabulary. `relations` as `count_in_region_family` has it."""
+    return Family(name=name, operations=("exist",), frame=("region",), relations=relations,
                   balance=("class",),
                   find_targets=lambda facts: [{"class": kind, "row": row, "column": column}
                                               for kind in kinds for row, column in REGIONS],
@@ -463,20 +566,21 @@ FAMILIES = [
            compute_answer=lambda facts, target: facts.outline_corners,
            phrase=phrase_outline_corners),
     # How many inside walls meet a facade: run into an outside wall facing that way.
-    Family(name="count_inside_walls_meeting_facade", operations=("count",), frame=("facade",), relations=1,
+    Family(name="count_inside_walls_meeting_facade", operations=("count",), frame=("facade",), relations=2,
            balance=(), bucket=count_bucket,
            find_targets=lambda facts: [{"facade": facade} for facade in FACADES],
            compute_answer=lambda facts, target: sum(target["facade"] in facades
                                                     for facades in facts.walls_meeting_facades),
            phrase=phrase_walls_meeting_facade),
-    
+
     # COUNT IN PLAN
     # How many of a structure, a kind of room or a piece of furniture the whole plan has.
     count_in_plan_family("count_structures_in_plan", STRUCTURES),
     count_in_plan_family("count_rooms_in_plan", ROOMS),
     count_in_plan_family("count_furniture_in_plan", FURNITURE),
     # How many of a structure run one way: walls as the drawing shows them, or wall segments as the record holds them.
-    Family(name="count_structures_by_direction", operations=("count",), frame=("plan", "direction"), relations=0,
+    Family(name="count_structures_by_direction", operations=("count",), frame=("plan", "direction"),
+           relations=lambda target: wall_hop(target["class"]),
            find_targets=lambda facts: [{"class": kind, "direction": direction}
                                        for kind in STRUCTURES
                                        for direction in range(len(VOCABULARY["directions"]))],
@@ -497,7 +601,8 @@ FAMILIES = [
     # How many walls of a class have an opening, or have none: walls as the drawing shows them, or wall
     # segments as the record holds them. Each wall only with the opening it can hold:
     # an outside wall with windows, an inside wall with doors.
-    Family(name="count_walls_with_openings", operations=("count",), frame=("plan",), relations=1,
+    Family(name="count_walls_with_openings", operations=("count",), frame=("plan",),
+           relations=lambda target: 1 + wall_hop(target["holder"]),
            find_targets=lambda facts: [{"holder": holder, "class": "window" if holder.startswith("outside") else "door",
                                         "has": has} for holder in WALLS for has in (True, False)],
            compute_answer=lambda facts, target: count_holders_with(facts, target["holder"], target["class"], target["has"]),
@@ -508,7 +613,7 @@ FAMILIES = [
                                        for first, second in combinations(OPENINGS, 2)],
            compute_answer=lambda facts, target: more_of(facts, target["first"], target["second"]),
            phrase=phrase_compare),
-    # How many more of one opening the plan has than of another: negative when it has fewer. 
+    # How many more of one opening the plan has than of another: negative when it has fewer.
     Family(name="difference_openings_in_plan", operations=("count", "compare"), frame=("plan",), relations=0,
            find_targets=lambda facts: [{"first": first, "second": second}
                                        for pair in combinations(OPENINGS, 2)
@@ -517,7 +622,7 @@ FAMILIES = [
            phrase=phrase_difference),
     # Which way more of a structure run, horizontal or vertical. Outside walls don't count as they are always the same
     Family(name="compare_structures_by_direction", operations=("count", "compare"), frame=("plan", "direction"),
-           relations=0,
+           relations=lambda target: wall_hop(target["class"]),
            find_targets=lambda facts: [{"class": kind} for kind in without(STRUCTURES, "outside wall")],
            compute_answer=lambda facts, target: more_in(
                [facts.count_by_direction(target["class"], direction) for direction in (0, 1)],
@@ -525,7 +630,13 @@ FAMILIES = [
            phrase=lambda rng, target, more: phrase_compare_places(
                rng, "compare_structures_by_direction", target["class"], VOCABULARY["directions"],
                VOCABULARY["directions"], more)),
-    
+    # How many rooms open off the living room, balconies left out.
+    Family(name="count_total_rooms_from_living_room", operations=("count",), frame=("plan",), relations=2,
+           find_targets=lambda facts: [{"room": "living", "node": node} for node in [living_room(facts)]
+                                       if node is not None],
+           compute_answer=lambda facts, target: count_rooms_off(facts, target["node"]),
+           phrase=phrase_rooms_off_living_room),
+
     # COUNT IN ROOM
     # How many windows all the rooms of a kind have.
     Family(name="count_windows_in_room", operations=("count",), frame=("plan",), relations=1,
@@ -533,11 +644,11 @@ FAMILIES = [
                                        for kind in ROOMS if facts.counts[kind]],
            compute_answer=lambda facts, target: count_windows_in_room(facts, target["room"]),
            phrase=phrase_windows_in_room),
-    
+
     # COUNT IN REGION
     # How many of an opening, a kind of room or a piece of furniture lie clearly in a half or a quarter.
     count_in_region_family("count_openings_in_region", OPENINGS),
-    count_in_region_family("count_rooms_in_region", ROOMS),
+    count_in_region_family("count_rooms_in_region", ROOMS, relations=1),
     count_in_region_family("count_furniture_in_region", FURNITURE),
     # Which of two openings a half or a quarter of the plan has more of.
     Family(name="compare_openings_in_region", operations=("count", "compare"), frame=("region",), relations=0,
@@ -576,7 +687,7 @@ FAMILIES = [
                rng, "compare_openings_between_regions", target["class"],
                [region_label(*target[at]) for at in ("first", "second")],
                short_region_names(rng, [target["first"], target["second"]]), more)),
-    
+
     # COUNT IN FACADE
     # How many windows are on a facade of the plan, by where they face.
     Family(name="count_windows_on_facade", operations=("count",), frame=("facade",), relations=0,
@@ -598,7 +709,7 @@ FAMILIES = [
                rng, "compare_windows_between_facades", target["class"],
                [VOCABULARY["facades"]["sides"][target[at]] for at in ("first", "second")],
                short_facade_names(rng, [target["first"], target["second"]]), more)),
-    # Which facade has the most windows, by where they face. 
+    # Which facade has the most windows, by where they face.
     Family(name="most_windows_on_facade", operations=("count", "extreme"), frame=("facade",), relations=0,
            find_targets=lambda facts: [{"class": "window"}],
            compute_answer=lambda facts, target: extreme_in(
@@ -607,22 +718,44 @@ FAMILIES = [
            phrase=lambda rng, target, most: phrase_extreme(
                rng, "most_windows_on_facade", target["class"],
                [VOCABULARY["facades"]["sides"][facade] for facade in FACADES], short_facade_names(rng, FACADES), most)),
-    
+
+    # EXISTS IN PLAN
+    # Whether any bedroom has a door into a bathroom, its own.
+    Family(name="bedroom_has_bathroom", operations=("exist",), frame=("plan",), relations=2,
+           find_targets=lambda facts: [{"room": "bedroom"}] if facts.counts["bedroom"] else [],
+           compute_answer=lambda facts, target: any(facts.room_ensuites.values()),
+           phrase=phrase_bedroom_has_bathroom),
+
     # EXISTS IN REGION
     # Whether there is a kind of room or a piece of furniture in a half or a quarter of the plan.
-    exists_in_region_family("exists_room_in_region", ROOMS),
+    exists_in_region_family("exists_room_in_region", ROOMS, relations=1),
     exists_in_region_family("exists_furniture_in_region", FURNITURE),
-    
+
+    # LIST IN PLAN
+    # Which rooms open onto a balcony, 'none' for a plan where none does.
+    Family(name="list_rooms_with_balcony", operations=("list",), frame=("plan",), relations=2,
+           find_targets=lambda facts: [{"counts": {kind: facts.counts[kind] for kind in ROOMS}}],
+           compute_answer=lambda facts, target: rooms_with_balcony(facts),
+           phrase=phrase_rooms_with_balcony),
+
+    # LIST IN FACADE
+    # Which facades a room lies along.
+    Family(name="list_facades_for_unique_room", operations=("list",), frame=("facade",), relations=1,
+           find_targets=lambda facts: [{"room": kind} for kind in ROOMS
+                                       if facts.counts[kind] == 1 and room_facades(facts, kind)],
+           compute_answer=lambda facts, target: room_facades(facts, target["room"]),
+           phrase=phrase_room_facades),
+
     # LOCATION
     # Where the plan's entrance is: the facade it faces and the part of the plan it lies in.
     Family(name="entrance_location", operations=("locate",), frame=("region", "facade"), relations=0,
            find_targets=lambda facts: [{"class": ENTRANCE}] if facts.entrance is not None else [],
            compute_answer=lambda facts, target: entrance_location(facts),
            phrase=phrase_entrance_location),
-    
-    # DOUBLE HOPS
+
+    # THREE HOPS
     # Whether the wall the entrance stands in has a window too.
-    Family(name="exists_window_in_entrance_wall", operations=("exist",), frame=("plan",), relations=2,
+    Family(name="exists_window_in_entrance_wall", operations=("exist",), frame=("plan",), relations=3,
            find_targets=lambda facts: [{"class": "window"}] if facts.entrance is not None else [],
            compute_answer=lambda facts, target: entrance_wall_has(facts, target["class"]),
            phrase=phrase_entrance_wall_has),

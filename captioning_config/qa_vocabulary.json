@@ -182,6 +182,59 @@
       "same": "There are as many {first} {plural} as {second} ones in the {plan}."
     }
   },
+  "count_total_rooms_from_living_room": {
+    "questions": [
+      "How many {rooms} open off the {living}?",
+      "How many {rooms} have a door into the {living}?",
+      "How many {rooms} can be entered straight from the {living}?"
+    ],
+    "answers": {
+      "none": "No {room} opens off the {living}.",
+      "one": "1 {room} opens off the {living}.",
+      "many": "{count} {rooms} open off the {living}."
+    }
+  },
+  "bedroom_has_bathroom": {
+    "questions": [
+      "Does any {bedroom} have its own {bathroom}?",
+      "Is there a {bedroom} with an en-suite {bathroom}?",
+      "Does a {bathroom} open off any of the {bedrooms}?"
+    ],
+    "answers": {
+      "yes": "Yes, a {bedroom} has its own {bathroom}.",
+      "no": "No, no {bedroom} has its own {bathroom}."
+    }
+  },
+  "list_rooms_with_balcony": {
+    "questions": [
+      "Which {rooms} have a {balcony}?",
+      "Which {rooms} open onto a {balcony}?",
+      "Which {rooms} of the {plan} have a {balcony}?"
+    ],
+    "kinds": {
+      "the_only": "the {singular}",
+      "one_of": "one of the {plural}",
+      "both": "both {plural}",
+      "all": "all the {plural}",
+      "some_of": "{count} of the {plural}"
+    },
+    "answers": {
+      "one": "{listed} has a {balcony}.",
+      "many": "{listed} have a {balcony}.",
+      "none": "No {room} has a {balcony}."
+    }
+  },
+  "list_facades_for_unique_room": {
+    "questions": [
+      "Which facades does the {room} lie along?",
+      "Which facades of the {plan} does the {room} face?",
+      "On which facades of the {plan} is the {room}?"
+    ],
+    "answers": {
+      "one": "The {room} lies along {facades} only.",
+      "many": "The {room} lies along {facades}."
+    }
+  },
   "exists_window_in_entrance_wall": {
     "questions": [
       "Is there {a_singular} in the same wall as the {entrance}?",

@@ -22,7 +22,11 @@
     "count_windows_on_facade": 1,
     "compare_windows_between_facades": 1,
     "most_windows_on_facade": 1,
-    "exists_windows_in_entrance_wall": 1,
+    "exists_window_in_entrance_wall": 1,
+    "count_total_rooms_from_living_room": 1,
+    "bedroom_has_bathroom": 1,
+    "list_rooms_with_balcony": 1,
+    "list_facades_for_unique_room": 1,
     "exists_room_in_region": 1,
     "exists_furniture_in_region": 1,
     "entrance_location": 1
