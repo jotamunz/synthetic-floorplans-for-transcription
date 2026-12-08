@@ -103,13 +103,20 @@ steps:
    no targets there and is never picked for it, such as the location of the entrance in a plan without
    exactly one, so no question is ever asked without an answer.
 2. **A target** of it, every target alike, except in the families whose answers lean one way within a
-   plan, which balance them: `exists_room_in_region`, `exists_furniture_in_region`,
-   `count_openings_in_region`, `count_rooms_in_region`, `count_furniture_in_region`, `count_windows_on_facade`,
-   `count_inside_walls_meeting_facade`,
-   `compare_openings_in_region`, `compare_windows_between_facades` and `compare_openings_between_regions`.
+   plan, which balance them:
+   - counts: `count_inside_walls_meeting_facade`, `count_openings_in_region`, `count_rooms_in_region`,
+     `count_furniture_in_region` and `count_windows_on_facade`;
+   - comparisons: `compare_openings_in_region`, `compare_openings_between_regions` and
+     `compare_windows_between_facades`;
+   - yes or no: `unique_room_shape`, `exists_window_in_room`, `exists_furniture_in_room`,
+     `exists_window_in_unique_room_with_furniture`, `exists_window_in_repeated_room_with_furniture`,
+     `exists_balcony_in_bedroom_with_furniture`, `exists_bathroom_in_bedroom_with_furniture`,
+     `exists_room_in_region` and `exists_furniture_in_region`.
+
    These pick what they ask about first, such as the class, every one alike; then group the answers the
    plan gives to the remaining targets, such as each facade or region, and make every group as likely as
-   any other, counts grouped as `0` to `4` and `5+`. So when one facade of a plan has no windows and three
+   any other, counts grouped as `0` to `4` and `5+`. A family that picks nothing first, such as
+   `exists_window_in_room`, groups all its targets by answer, so `True` and `False` are alike. So when one facade of a plan has no windows and three
    have some, the facade without is asked as often as the other three together, and the entrance, which
    faces one facade of four, is asked about its own facade half the time.
 
@@ -202,7 +209,7 @@ What the answer computes, in the order it computes them. A family has one or mor
 |---|---|---|
 | `exist` | says whether there is one: `True` or `False` | Is there a bathtub in the top half of the plan? |
 | `count` | says how many: a whole number | How many windows does the kitchen have? |
-| `shape` | measures a size: an area, a height or a width; always followed by `compare` | Is the layout taller than it is wide? |
+| `shape` | measures the plan or a room: its area, or its height against its width | Is the layout taller than it is wide? |
 | `locate` | says where something the question names lies: a region, a facade, or a side of another room | Where is the kitchen? |
 | `compare` | picks one of two: the one with more, the larger, or the side one lies on; after `count`, `shape` or `locate` | Are there more windows or doors in the plan? |
 | `extreme` | picks the place with the most, of every place the question looks at; after `count` | Which facade of the plan has the most windows? |
@@ -265,8 +272,8 @@ bathtub?". Wordings that only say the same in other words are not shown.
 |---|---|---|---|---|---|
 | `count_outline_corners` | How many corners does the outline of the plan have? | count | plan | 1: `joined` | a whole number, `4` or more |
 | `count_inside_walls_meeting_facade` | How many interior walls meet the left facade of the plan? | count | facade | 2: `joined`, `joined` | a whole number, `0` or more |
-| `plan_shape` | Is the layout taller than it is wide? | shape, compare | plan | 0 | `True`, `False` |
-| `unique_room_shape` | Is the kitchen taller than it is wide? | shape, compare | plan | 1: `borders` | `True`, `False` |
+| `plan_shape` | Is the layout taller than it is wide? | shape | plan | 0 | `True`, `False` |
+| `unique_room_shape` | Is the kitchen taller than it is wide? | shape | plan | 1: `borders` | `True`, `False` |
 | `compare_unique_room_areas` | Which is larger, the kitchen or the bathroom? | shape, compare | plan | 1: `borders` | the kind of the larger room, one of the two asked: `kitchen` |
 | `count_structures_in_plan` | How many exterior/interior walls does the layout have? | count | plan | 1: `joined` | a whole number, `0` or more |
 |  | How many doors/interior wall segments does the layout have? | count | plan | 0 | a whole number, `0` or more |
@@ -294,8 +301,14 @@ bathtub?". Wordings that only say the same in other words are not shown.
 | `compare_windows_between_facades` | Are there more windows on the left facade or on the top facade of the plan? | count, compare | facade | 0 | the facade with more, one of the two asked; `same` |
 | `most_windows_on_facade` | Which facade of the plan has the most windows? | count, extreme | facade | 0 | the facade with the most, or several joined by `, ` in the order top, bottom, left, right: `top, left`; `none` |
 | `exists_bedroom_with_bathroom` | Does any bedroom have its own bathroom? | exist | plan | 2: `borders`, `borders` | `True`, `False` |
+| `exists_door_between_unique_rooms` | Is there a door between the kitchen and the bathroom? | exist | plan | 2: `borders`, `borders` | `True`, `False` |
+| `exists_window_in_entrance_wall` | Is there a window in the same wall as the front door? | exist | plan | 3: `in`, `joined`, `in` | `True`, `False` |
 | `exists_window_in_room` | Does the/every bedroom have a window? Do both bedrooms have a window? | exist | plan | 1: `borders` | `True`, `False` |
 | `exists_furniture_in_room` | Does the/every bathroom have a bathtub? Do both bathrooms have a bathtub? | exist | plan | 1: `borders` | `True`, `False` |
+| `exists_window_in_unique_room_with_furniture` | Is there a window in the room with the bathtub? | exist | plan | 2: `borders`, `borders` | `True`, `False` |
+| `exists_window_in_repeated_room_with_furniture` | Is there a window in the bedroom with the desk? | exist | plan | 2: `borders`, `borders` | `True`, `False` |
+| `exists_balcony_in_bedroom_with_furniture` | Does the bedroom with the desk open onto a balcony? | exist | plan | 3: `borders`, `borders`, `borders` | `True`, `False` |
+| `exists_bathroom_in_bedroom_with_furniture` | Does the bedroom with the desk have its own bathroom? | exist | plan | 3: `borders`, `borders`, `borders` | `True`, `False` |
 | `exists_room_in_region` | Is there a bathroom in the top half/top left quarter of the plan? | exist | region | 1: `borders` | `True`, `False` |
 | `exists_furniture_in_region` | Is there a bathtub in the bottom half/top left quarter of the layout? | exist | region | 0 | `True`, `False` |
 | `list_rooms_with_balcony` | Which rooms have a balcony? | list | plan | 2: `borders`, `borders` | the kind of every room with a door onto a balcony, joined by `, ` in the order living, kitchen, bedroom, bathroom, storage: `living, bedroom, bedroom`; `none` |
@@ -305,8 +318,8 @@ bathtub?". Wordings that only say the same in other words are not shown.
 | `list_furniture_in_unique_room` | What furniture is in the living room? | list | plan | 1: `borders` | the class of every item in the room, repeated as often as there are, joined by `, ` in the vocabulary's order of furniture: `sofa, coffee table, dining, plant, plant`; `none` |
 | `locate_entrance` | Where is the front door of the layout? | locate | region, facade | 0 | the facade it faces, then the region it lies in: `bottom top left`, `left left`, `top middle` |
 | `locate_unique_room` | Where is the kitchen? | locate | region | 1: `borders` | the quarter or half it lies in: `top left`, `bottom` |
+| `locate_repeated_room_with_furniture` | Where is the bedroom with the desk? | locate | region | 2: `borders`, `borders` | the quarter or half it lies in: `top left`, `bottom` |
 | `compare_unique_room_positions` | Is the kitchen above or below the bathroom? Is the kitchen to the left or to the right of the bathroom? | locate, compare | plan | 1: `borders` | how the first room asked lies against the second: `above`, `below`, `left`, `right` |
-| `exists_window_in_entrance_wall` | Is there a window in the same wall as the front door? | exist | plan | 3: `in`, `joined`, `in` | `True`, `False` |
 
 ### Notes on the families
 
@@ -317,7 +330,7 @@ In the order of the table:
 - **`count_inside_walls_meeting_facade`** counts the inside walls with an end running into an outside wall
   facing that way, one `joined` to make the inside wall whole and one to the outside wall; a wall meeting
   two facades counts for both. Asked of all 4 facades.
-- **`plan_shape`**, **`unique_room_shape`** and **`compare_unique_room_areas`** compare two sizes and are
+- **`plan_shape`**, **`unique_room_shape`** and **`compare_unique_room_areas`** rest on two sizes and are
   not asked when the larger is less than 20% larger than the smaller for a height and a width, or 10% for
   two areas, as the drawing would barely tell them apart; so a plan or room that is not taller is wider.
   The plan is scaled to fill its image, so they compare sizes and never ask for one in metres.
@@ -369,6 +382,13 @@ In the order of the table:
   is `none`.
 - **`exists_bedroom_with_bathroom`** is asked of a plan with a bedroom. A bedroom has its own bathroom
   when a door leads from it into a bathroom; the plan's other bathrooms open off the living room.
+- **`exists_door_between_unique_rooms`** asks whether a door leads between two rooms, each the plan's only room
+  of its kind, balconies left out, and only of two rooms that share a wall: both border the same inside
+  wall segment. Two rooms sharing a wall and two joined by a door are both two `borders` apart, through a
+  wall segment or through a door, so the question tells which links them. The rooms are asked about in
+  either order, and answers are picked as for `exists_window_in_room`.
+- **`exists_window_in_entrance_wall`** is asked of a plan with exactly one entrance, about the whole wall
+  as the drawing shows it: the entrance `in` its segment, `joined` along the wall, and a window `in` it.
 - **`exists_window_in_room`** asks whether a room borders a window, for every kind of room the plan has,
   balconies left out. Of a kind the plan has one of, it asks about that room ("Does the kitchen have a
   window?"); of a kind it has several of, whether every one of them does ("Do both bedrooms have a
@@ -383,6 +403,27 @@ In the order of the table:
   the same in every plan; a storage room has only shelves and is not asked about. The record does not
   link furniture to rooms: an item is in the room that encloses the middle of its box, the room's area
   closed by the walls it `borders` and the item's place read from its points. Answers are picked as for
+  `exists_window_in_room`.
+- **`exists_window_in_unique_room_with_furniture`** and **`exists_window_in_repeated_room_with_furniture`** ask
+  whether a room has a window, the room found through a piece of furniture in it, placed as
+  `exists_furniture_in_room` places it: one relationship to the room, one to its windows. Answers are
+  picked as for `exists_window_in_room`.
+  - `exists_window_in_unique_room_with_furniture` does not name the room: "Is there a window in the room with the
+    bathtub?". It asks about every furniture class the plan has exactly one item of, standing in a room
+    that is the plan's only one of its kind, balconies left out; one of several rooms of a kind is left to
+    `exists_window_in_repeated_room_with_furniture`. Many such items give the room's kind away, such as a
+    sofa the living room's, but the room is still reached through the item.
+  - `exists_window_in_repeated_room_with_furniture` names the kind and tells one of several rooms of it
+    apart by an item only that one has: "Is there a window in the bedroom with the desk?". It asks about a
+    kind the plan has two or more rooms of, balconies left out, and the items `exists_furniture_in_room`
+    asks about for that kind, and only when those rooms differ on having a window, so that the answer
+    hangs on telling the right one apart.
+- **`exists_balcony_in_bedroom_with_furniture`** and **`exists_bathroom_in_bedroom_with_furniture`** ask
+  the same of a bedroom told apart by its nightstand, wardrobe or desk: whether it opens onto a balcony,
+  or has a bathroom of its own ("Does the bedroom with the desk have its own bathroom?"). They follow
+  three relationships: one to the bedroom through the item, then `borders` to the door and `borders` to
+  the balcony or bathroom beyond it. They are asked of a plan with two or more bedrooms, only when the
+  bedrooms differ on the answer. Most bedrooms have neither, so answers are picked as for
   `exists_window_in_room`.
 - **`exists_room_in_region`** and **`exists_furniture_in_region`** ask about the 6 kinds of room and the 21
   classes of furniture, each in the 4 halves and the 4 quarters. The answer is `True` when one lies
@@ -420,13 +461,17 @@ In the order of the table:
   only when the room lies clearly in a part of the plan: a quarter holding at least 75% of its area, or
   else a half that does. A room in neither, as the living room often is, in the plan's middle, is not
   asked about.
+- **`locate_repeated_room_with_furniture`** asks where one of several rooms of a kind lies, balconies left
+  out, telling it apart by an item only it has, of those `exists_furniture_in_room` asks about for the
+  kind: "Where is the bedroom with the desk?". The item is placed in its room as `exists_furniture_in_room`
+  places it, one relationship, and the room by the walls it `borders`, another. The room must lie clearly
+  in a quarter or a half, as for `locate_unique_room`, and is skipped otherwise. As the rooms of the kind
+  lie in different places, the answer hangs on finding the right one.
 - **`compare_unique_room_positions`** asks about two kinds the plan has a single room of each, balconies among
   them, whether the first lies above or below the second, or left or right of it. It is asked only when
   the box around one room lies wholly on that side of the box around the other, so that rooms sharing a
   wall qualify and rooms overlapping on that axis do not. Asked either way round, the answer turned
   with it.
-- **`exists_window_in_entrance_wall`** is asked of a plan with exactly one entrance, about the whole wall
-  as the drawing shows it: the entrance `in` its segment, `joined` along the wall, and a window `in` it.
 
 ## Statistics
 

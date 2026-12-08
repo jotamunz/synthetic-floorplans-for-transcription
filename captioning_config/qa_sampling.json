@@ -25,8 +25,13 @@
     "exists_window_in_entrance_wall": 1,
     "count_total_rooms_from_living_room": 1,
     "exists_bedroom_with_bathroom": 1,
+    "exists_door_between_unique_rooms": 1,
     "exists_window_in_room": 1,
     "exists_furniture_in_room": 1,
+    "exists_window_in_unique_room_with_furniture": 1,
+    "exists_window_in_repeated_room_with_furniture": 1,
+    "exists_balcony_in_bedroom_with_furniture": 1,
+    "exists_bathroom_in_bedroom_with_furniture": 1,
     "list_rooms_with_balcony": 1,
     "plan_shape": 1,
     "unique_room_shape": 1,
@@ -39,6 +44,7 @@
     "list_adjacent_rooms": 1,
     "list_rooms_on_facade": 1,
     "locate_unique_room": 1,
+    "locate_repeated_room_with_furniture": 1,
     "compare_unique_room_positions": 1
   }
 }

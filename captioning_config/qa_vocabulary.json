@@ -194,6 +194,39 @@
       "many": "{count} {rooms} open off the {living}."
     }
   },
+  "exists_in_room_with": {
+    "questions": [
+      "Is there {a_singular} in the {room} with the {item}?",
+      "Does the {room} with the {item} have {a_singular}?",
+      "Does the {room} where the {item} is have {a_singular}?"
+    ],
+    "answers": {
+      "yes": "Yes, the {room} with the {item} has {a_singular}.",
+      "no": "No, the {room} with the {item} has no {singular}."
+    }
+  },
+  "exists_balcony_in_bedroom_with_furniture": {
+    "questions": [
+      "Does the {room} with the {item} open onto {a_singular}?",
+      "Does the {room} with the {item} have {a_singular}?",
+      "Is there {a_singular} off the {room} with the {item}?"
+    ],
+    "answers": {
+      "yes": "Yes, the {room} with the {item} opens onto {a_singular}.",
+      "no": "No, the {room} with the {item} does not open onto {a_singular}."
+    }
+  },
+  "exists_bathroom_in_bedroom_with_furniture": {
+    "questions": [
+      "Does the {room} with the {item} have its own {singular}?",
+      "Does the {room} with the {item} have {a_singular} of its own?",
+      "Is there {a_singular} off the {room} with the {item}?"
+    ],
+    "answers": {
+      "yes": "Yes, the {room} with the {item} has its own {singular}.",
+      "no": "No, the {room} with the {item} has no {singular} of its own."
+    }
+  },
   "exists_in_room": {
     "questions": {
       "one": [
@@ -236,6 +269,17 @@
     "answers": {
       "yes": "Yes, a {bedroom} has its own {bathroom}.",
       "no": "No, no {bedroom} has its own {bathroom}."
+    }
+  },
+  "exists_door_between_unique_rooms": {
+    "questions": [
+      "Is there {a_door} between the {first} and the {second}?",
+      "Does {a_door} lead from the {first} into the {second}?",
+      "Can you go straight from the {first} into the {second}?"
+    ],
+    "answers": {
+      "yes": "Yes, {a_door} leads from the {first} into the {second}.",
+      "no": "No, the {first} and the {second} share a wall but no {door}."
     }
   },
   "room_kinds": {
@@ -287,6 +331,14 @@
       "In which part of the {plan} is the {room}?"
     ],
     "answer": "The {room} is in {region}."
+  },
+  "locate_repeated_room_with_furniture": {
+    "questions": [
+      "Where is the {room} with the {item}?",
+      "Where in the {plan} is the {room} with the {item}?",
+      "In which part of the {plan} is the {room} with the {item}?"
+    ],
+    "answer": "The {room} with the {item} is in {region}."
   },
   "compare_unique_room_positions": {
     "questions": {

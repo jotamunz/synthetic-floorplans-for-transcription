@@ -55,7 +55,8 @@ class Family:
     """A kind of question: what answering it takes, and three functions.
 
     `operations` are what the answer computes, in the order it computes them, taken from: `exist`, `count`,
-    `shape` (measuring a size: an area, a height or a width), `locate`, `compare`, `extreme` and `list`.
+    `shape` (measuring the plan or a room: its area, or its height against its width), `locate`,
+    `compare`, `extreme` and `list`.
     `frame` is where the question looks, the places it names and keeps to: `plan` for the whole plan,
     `region` where something lies, `facade` where it faces, `direction` which way it runs. `locate` is the
     other way round: the answer says where something the question names lies, a region, a facade or a side
@@ -488,6 +489,52 @@ def phrase_every_room_has(rng: random.Random, target: dict, has: bool) -> tuple:
     return question, words["answers"][number]["yes" if has else "no"].format(**names)
 
 
+def furniture_room(facts: Facts, item: str) -> int | None:
+    """The position in the record of the room the plan's only item of a furniture class stands in, as
+    `Facts.room_furniture` places it; None unless the plan has exactly one, standing in a room, balconies
+    left out."""
+    holders = [room for room, found in facts.room_furniture.items() if found[item]]
+    if facts.counts[item] != 1 or len(holders) != 1 or holders[0] not in facts.rooms:
+        return None
+    return holders[0]
+
+
+def rooms_with_item(facts: Facts, kind: str, item: str) -> list:
+    """The positions in the record of the rooms of a kind with a piece of furniture of a class."""
+    return [room for room in facts.room_nodes
+            if facts.record["nodes"][room]["class"] == kind and facts.room_furniture[room][item]]
+
+
+#: What a question about one of several rooms of a kind asks of it, by the class it asks about: whether it
+#: has a window it `borders`, a door onto a balcony or a door into a bathroom of its own.
+ROOM_HAS = {
+    "window": lambda facts, room: facts.room_openings[room]["window"] > 0,
+    "balcony": lambda facts, room: bool(facts.room_balconies.get(room)),
+    "bathroom": lambda facts, room: bool(facts.room_ensuites.get(room)),
+}
+
+
+def told_apart_by_item(facts: Facts, kind: str, item: str, asked: str) -> bool:
+    """Whether a piece of furniture tells one of the plan's several rooms of a kind apart for a question about
+    it: exactly one of them has the item, and they differ on what the question asks (`ROOM_HAS`), so that
+    the answer hangs on finding the right one."""
+    rooms = [room for room in facts.room_nodes if facts.record["nodes"][room]["class"] == kind]
+    return (len(rooms) > 1 and len(rooms_with_item(facts, kind, item)) == 1
+            and len({ROOM_HAS[asked](facts, room) for room in rooms}) > 1)
+
+
+def phrase_in_room_with(rng: random.Random, target: dict, has: bool, section: str = "exists_in_room_with") -> tuple:
+    """'Is there a window in the room with the bathtub?' 'Yes, the room with the bathtub has a window.' The
+    room is called by its kind where the target names one: 'the bedroom with the desk'. `section` is the
+    vocabulary's wording, as a balcony is opened onto and a bathroom one's own."""
+    words = VOCABULARY[section]
+    singular = class_name(rng, target["class"])[0]
+    names = {"singular": singular, "a_singular": with_article(singular),
+             "room": class_name(rng, target.get("room", "room"))[0], "item": class_name(rng, target["item"])[0]}
+    question = rng.choice(words["questions"]).format(**names)
+    return question, words["answers"]["yes" if has else "no"].format(**names)
+
+
 def phrase_outline_corners(rng: random.Random, target: dict, count: int) -> tuple:
     """'How many corners does the outline of the plan have?' 'The outline of the plan has 8 corners.'"""
     words = VOCABULARY["count_outline_corners"]
@@ -662,15 +709,43 @@ def phrase_rooms_with_balcony(rng: random.Random, target: dict, listed_kinds: st
     return question, capitalized(words["answers"][form].format(listed=named, **names))
 
 
-def adjacent_rooms(facts: Facts, kind: str) -> str:
-    """The rooms the plan's only room of a kind shares a wall with, balconies left out, as `room_kinds`
-    lists them: the other room every inside wall segment it `borders` borders, each room once however many
-    segments it shares."""
-    room = only_room(facts, kind)
+def room_neighbours(facts: Facts, room: int) -> set:
+    """The positions in the record of the rooms a room shares a wall with, balconies left out: the other
+    room every inside wall segment it `borders` borders, each room once however many segments it shares."""
     nodes = facts.record["nodes"]
-    found = {other for piece, rooms in facts.rooms_of.items() if nodes[piece]["class"] == "inside wall" and room in rooms
-             for other in rooms if other != room and other in facts.rooms}
-    return room_kinds(facts, found)
+    return {other for piece, rooms in facts.rooms_of.items() if nodes[piece]["class"] == "inside wall" and room in rooms
+            for other in rooms if other != room and other in facts.rooms}
+
+
+def adjacent_rooms(facts: Facts, kind: str) -> str:
+    """The rooms the plan's only room of a kind shares a wall with, as `room_kinds` lists them."""
+    return room_kinds(facts, room_neighbours(facts, only_room(facts, kind)))
+
+
+def unique_neighbours(facts: Facts) -> list:
+    """The pairs of kinds the plan has a single room of each, balconies left out, whose rooms share a wall,
+    in the order of `ROOMS`."""
+    kinds = [kind for kind in without(ROOMS, "balcony") if facts.counts[kind] == 1]
+    return [(first, second) for first, second in combinations(kinds, 2)
+            if only_room(facts, second) in room_neighbours(facts, only_room(facts, first))]
+
+
+def door_between(facts: Facts, first: str, second: str) -> bool:
+    """Whether a door leads between the plan's only rooms of two kinds: one that `borders` both."""
+    return only_room(facts, second) in facts.room_doors[only_room(facts, first)]
+
+
+def phrase_door_between(rng: random.Random, target: dict, has: bool) -> tuple:
+    """'Is there a door between the kitchen and the bathroom?' 'No, the kitchen and the bathroom share a
+    wall but no door.' The two rooms are asked about in either order."""
+    words = VOCABULARY["exists_door_between_unique_rooms"]
+    kinds = [target["first"], target["second"]]
+    rng.shuffle(kinds)
+    door = class_name(rng, "door")[0]
+    names = {"first": class_name(rng, kinds[0])[0], "second": class_name(rng, kinds[1])[0], "a_door": with_article(door),
+             "door": door, "plan": plan_name(rng)}
+    question = rng.choice(words["questions"]).format(**names)
+    return question, words["answers"]["yes" if has else "no"].format(**names)
 
 
 def phrase_adjacent_rooms(rng: random.Random, target: dict, listed_kinds: str) -> tuple:
@@ -707,13 +782,16 @@ def phrase_rooms_on_facade(rng: random.Random, target: dict, listed_kinds: str) 
     return question, capitalized(words["answers"][form].format(listed=named, **names))
 
 
-def phrase_room_location(rng: random.Random, target: dict, region: str) -> tuple:
-    """'Where is the kitchen?' 'The kitchen is in the top left quarter of the layout.' The region is read
-    back from the answer's value."""
-    words = VOCABULARY["locate_unique_room"]
+def phrase_room_location(rng: random.Random, family: str, target: dict, region: str) -> tuple:
+    """'Where is the kitchen?' 'The kitchen is in the top left quarter of the layout.' Of a room told apart
+    by a piece of furniture, the target names the item too: 'Where is the bedroom with the desk?'. The region
+    is read back from the answer's value."""
+    words = VOCABULARY[family]
     row, column = next(place for place in REGIONS if region_label(*place) == region)
     plan = plan_name(rng)
     names = {"room": class_name(rng, target["room"])[0], "plan": plan, "region": region_name(rng, row, column, plan)}
+    if "item" in target:
+        names["item"] = class_name(rng, target["item"])[0]
     return rng.choice(words["questions"]).format(**names), words["answer"].format(**names)
 
 
@@ -843,6 +921,23 @@ def exists_in_region_family(name: str, kinds: tuple, relations: int = 0) -> Fami
                       {"region": region_name(rng, target["row"], target["column"], plan_name(rng))}, exists))
 
 
+def repeated_room_family(name: str, asked: str, kinds: tuple, relations: int) -> Family:
+    """Whether one of the plan's several rooms of a kind, for each of `kinds`, has what `ROOM_HAS` asks of
+    `asked`, the room told apart by a piece of furniture only it has: 'Does the bedroom with the desk have
+    its own bathroom?'. Asked only as `told_apart_by_item` allows, about the furniture a room of the kind
+    may have or not. A window takes one relationship from the room, `borders`; a balcony or a bathroom
+    two, `borders` to the door between them and to the other room; finding the room by the furniture one
+    more. Worded as `exists_in_room_with` in the vocabulary for a window, as the family itself otherwise."""
+    section = "exists_in_room_with" if asked == "window" else name
+    return Family(name=name, operations=("exist",), frame=("plan",), relations=relations, balance=(),
+                  find_targets=lambda facts: [{"class": asked, "room": kind, "item": item}
+                                              for kind in kinds for item in OPTIONAL_FURNITURE[kind]
+                                              if told_apart_by_item(facts, kind, item, asked)],
+                  compute_answer=lambda facts, target: ROOM_HAS[asked](
+                      facts, rooms_with_item(facts, target["room"], target["item"])[0]),
+                  phrase=lambda rng, target, has: phrase_in_room_with(rng, target, has, section))
+
+
 #: Every family, in no order that matters. Each asks about the classes of the groups above; where it asks
 #: about fewer, its comment says which it leaves out and why. A family asking about a single class names
 #: it outright.
@@ -863,12 +958,12 @@ FAMILIES = [
 
     # SHAPE
     # Whether the plan is taller than it is wide, by its outside walls.
-    Family(name="plan_shape", operations=("shape", "compare"), frame=("plan",), relations=0,
+    Family(name="plan_shape", operations=("shape",), frame=("plan",), relations=0,
            find_targets=lambda facts: [{}] if clearly_apart(*plan_extent(facts), ASPECT_MARGIN) else [],
            compute_answer=lambda facts, target: plan_extent(facts)[1] > plan_extent(facts)[0],
            phrase=lambda rng, target, taller: phrase_taller_than_wide(rng, "plan_shape", None, taller)),
     # Whether a room that only appears once in the plan is taller than it is wide. Balconies left out.
-    Family(name="unique_room_shape", operations=("shape", "compare"), frame=("plan",), relations=1,
+    Family(name="unique_room_shape", operations=("shape",), frame=("plan",), relations=1,
            balance=(),
            find_targets=lambda facts: [{"room": kind} for kind in without(ROOMS, "balcony")
                                        if facts.counts[kind] == 1
@@ -1036,6 +1131,17 @@ FAMILIES = [
            find_targets=lambda facts: [{"room": "bedroom"}] if facts.counts["bedroom"] else [],
            compute_answer=lambda facts, target: any(facts.room_ensuites.values()),
            phrase=phrase_bedroom_with_bathroom),
+    # Whether a door exists between two rooms that only appear once in the plan and share a wall. Balconies left out.
+    Family(name="exists_door_between_unique_rooms", operations=("exist",), frame=("plan",), relations=2,
+           balance=(),
+           find_targets=lambda facts: [{"first": first, "second": second} for first, second in unique_neighbours(facts)],
+           compute_answer=lambda facts, target: door_between(facts, target["first"], target["second"]),
+           phrase=phrase_door_between),
+    # Whether the wall the entrance stands in has a window too.
+    Family(name="exists_window_in_entrance_wall", operations=("exist",), frame=("plan",), relations=3,
+           find_targets=lambda facts: [{"class": "window"}] if facts.entrance is not None else [],
+           compute_answer=lambda facts, target: entrance_wall_has(facts, target["class"]),
+           phrase=phrase_entrance_wall_has),
 
     # EXISTS IN ROOM
     # Wether a room or all of its kind have a window. Balconies left out.
@@ -1053,6 +1159,18 @@ FAMILIES = [
                                        for item in items],
            compute_answer=lambda facts, target: every_room_has(facts, target["room"], target["class"]),
            phrase=phrase_every_room_has),
+    # Whether a room that only appears once in the plan with a unique piece of furniture has a window. Balconies left out.
+    Family(name="exists_window_in_unique_room_with_furniture", operations=("exist",), frame=("plan",), relations=2,
+           balance=(),
+           find_targets=lambda facts: [{"class": "window", "item": item} for item in FURNITURE
+                                       if furniture_room(facts, item) is not None
+                                       and facts.counts[facts.record["nodes"][furniture_room(facts, item)]["class"]] == 1],
+           compute_answer=lambda facts, target: facts.room_openings[furniture_room(facts, target["item"])]["window"] > 0,
+           phrase=phrase_in_room_with),
+    # Whether a repeated room with a unique piece of furniture has a window, balcony or bathroom of its own when the other differs. Balconies left out.
+    repeated_room_family("exists_window_in_repeated_room_with_furniture", "window", without(ROOMS, "balcony"), 2),
+    repeated_room_family("exists_balcony_in_bedroom_with_furniture", "balcony", ("bedroom",), 3),
+    repeated_room_family("exists_bathroom_in_bedroom_with_furniture", "bathroom", ("bedroom",), 3),
 
     # EXISTS IN REGION
     # Whether there is a kind of room or a piece of furniture in a half or a quarter of the plan.
@@ -1104,8 +1222,19 @@ FAMILIES = [
            find_targets=lambda facts: [{"room": kind} for kind in ROOMS
                                        if facts.counts[kind] == 1 and any(facts.room_place(only_room(facts, kind)))],
            compute_answer=lambda facts, target: region_label(*facts.room_place(only_room(facts, target["room"]))),
-           phrase=phrase_room_location),
-    # Whether one room lies above or below another, or left or right of it.
+           phrase=lambda rng, target, region: phrase_room_location(rng, "locate_unique_room", target, region)),
+    # Where one repeated room in a plan with a unique piece of furniture lies. Balconies left out.
+    Family(name="locate_repeated_room_with_furniture", operations=("locate",), frame=("region",), relations=2,
+           find_targets=lambda facts: [{"room": kind, "item": item}
+                                       for kind in without(ROOMS, "balcony") if facts.counts[kind] > 1
+                                       for item in OPTIONAL_FURNITURE[kind]
+                                       if len(found := rooms_with_item(facts, kind, item)) == 1
+                                       and any(facts.room_place(found[0]))],
+           compute_answer=lambda facts, target: region_label(*facts.room_place(
+               rooms_with_item(facts, target["room"], target["item"])[0])),
+           phrase=lambda rng, target, region: phrase_room_location(
+               rng, "locate_repeated_room_with_furniture", target, region)),
+    # Whether a room that only appears once in the plan lies above or below another, or left or right of it.
     Family(name="compare_unique_room_positions", operations=("locate", "compare"), frame=("plan",), relations=1,
            find_targets=lambda facts: [{"first": first, "second": second, "axis": axis}
                                        for first, second in combinations(
@@ -1114,11 +1243,4 @@ FAMILIES = [
                                        if room_position(facts, first, second, axis)],
            compute_answer=lambda facts, target: room_position(facts, target["first"], target["second"], target["axis"]),
            phrase=phrase_room_positions),
-
-    # THREE HOPS
-    # Whether the wall the entrance stands in has a window too.
-    Family(name="exists_window_in_entrance_wall", operations=("exist",), frame=("plan",), relations=3,
-           find_targets=lambda facts: [{"class": "window"}] if facts.entrance is not None else [],
-           compute_answer=lambda facts, target: entrance_wall_has(facts, target["class"]),
-           phrase=phrase_entrance_wall_has),
 ]
