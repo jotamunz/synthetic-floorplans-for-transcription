@@ -82,7 +82,7 @@ An illustrative row (its words are drawn at random, so a built row reads differe
    {"from": "human", "value": "How many windows does the right facade of the plan have?"},
    {"from": "gpt", "value": "There are 2 windows on the right facade of the plan."}],
  "questions": [
-   {"family": "locate_entrance", "operations": ["locate"], "frame": ["region", "facade"], "relations": 0, "question": "Where is the front door of the layout?", "answer": "bottom top left"},
+   {"family": "locate_entrance", "operations": ["locate"], "frame": ["region", "facade"], "relations": 0, "question": "Where is the front door of the layout?", "answer": "bottom, top left"},
    {"family": "count_total_rooms", "operations": ["count"], "frame": ["plan"], "relations": 0, "question": "How many rooms does the floor plan have?", "answer": "8"},
    {"family": "count_windows_on_facade", "operations": ["count"], "frame": ["facade"], "relations": 0, "question": "How many windows does the right facade of the plan have?", "answer": "2"}]}
 ```
@@ -340,7 +340,7 @@ bathtub?". Wordings that only say the same in other words are not shown.
 | `list_rooms_on_facade` | Which rooms lie along the left facade of the plan? | list | facade | 1: `borders` | the kind of every room along it, joined by `, ` in the same order: `kitchen, bedroom, bedroom`; `none` |
 | `list_facades_for_unique_room` | Which facades does the kitchen lie along? | locate, list | facade | 1: `borders` | the facades it lies along, joined by `, ` in the order top, bottom, left, right: `top, left` |
 | `list_furniture_in_unique_room` | What furniture is in the living room? | list | plan | 1: `borders` | the class of every item in the room, repeated as often as there are, joined by `, ` in the vocabulary's order of furniture: `sofa, coffee table, dining, plant, plant`; `none` |
-| `locate_entrance` | Where is the front door of the layout? | locate | region, facade | 0 | the facade it faces, then the region it lies in: `bottom top left`, `left left`, `top middle` |
+| `locate_entrance` | Where is the front door of the layout? | locate | region, facade | 0 | the facade it faces, then the region it lies in: `bottom, top left`, `left, left`, `top, middle` |
 | `locate_unique_room` | Where is the kitchen? | locate | region | 1: `borders` | the quarter or half it lies in: `top left`, `bottom` |
 | `locate_repeated_room_with_furniture` | Where is the bedroom with the desk? | locate | region | 2: `borders`, `borders` | the quarter or half it lies in: `top left`, `bottom` |
 | `compare_unique_room_positions` | Is the kitchen above or below the bathroom? Is the kitchen to the left or to the right of the bathroom? | locate, compare | plan | 1: `borders` | how the first room asked lies against the second: `above`, `below`, `left`, `right` |

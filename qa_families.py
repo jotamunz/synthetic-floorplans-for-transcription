@@ -356,18 +356,18 @@ def phrase_difference(rng: random.Random, target: dict, difference: int) -> tupl
 
 def locate_entrance(facts: Facts) -> str:
     """Where the entrance is, both ways: the facade it faces, then the part of the plan it lies in, as
-    'bottom top left'; a part of 'middle' when it lies clearly in neither half on either axis."""
+    'bottom, top left'; a part of 'middle' when it lies clearly in neither half on either axis."""
     entity = next(entity for entity in facts.entities if entity.kind == ENTRANCE)
     side = VOCABULARY["facades"]["sides"][facts.entrance]
-    return f"{side} {region_label(entity.row, entity.column) or 'middle'}"
+    return f"{side}, {region_label(entity.row, entity.column) or 'middle'}"
 
 
 def phrase_locate_entrance(rng: random.Random, target: dict, location: str) -> tuple:
     """'Where is the front door of the layout?' 'The front door is on the bottom facade and lies in the top
-    left quarter of the layout.' The facade and the region are read back from the answer's value, its first
-    word and the rest."""
+    left quarter of the layout.' The facade and the region are read back from the answer's value, before
+    and after its comma."""
     words = VOCABULARY["locate_entrance"]
-    side, region = location.split(" ", 1)
+    side, region = location.split(", ", 1)
     singular = class_name(rng, ENTRANCE)[0]
     plan = plan_name(rng)
     facade = short_facade_names(rng, [VOCABULARY["facades"]["sides"].index(side)])[0]
