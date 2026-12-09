@@ -1,50 +1,154 @@
 {
   "family_weights": {
-    "count_outline_corners": 1,
-    "count_inside_walls_meeting_facade": 1,
-    "count_structures_in_plan": 1,
-    "count_rooms_in_plan": 1,
-    "count_furniture_in_plan": 1,
-    "count_structures_by_direction": 1,
-    "count_total_rooms": 1,
-    "count_total_rooms_with_windows": 1,
-    "count_walls_with_openings": 1,
-    "compare_openings_in_plan": 1,
-    "difference_openings_in_plan": 1,
-    "compare_structures_by_direction": 1,
-    "count_windows_in_room": 1,
-    "count_openings_in_region": 1,
-    "count_rooms_in_region": 1,
-    "count_furniture_in_region": 1,
-    "compare_openings_in_region": 1,
-    "most_opening_in_region": 1,
-    "compare_openings_between_regions": 1,
-    "count_windows_on_facade": 1,
-    "compare_windows_between_facades": 1,
-    "most_windows_on_facade": 1,
-    "exists_window_in_entrance_wall": 1,
-    "count_total_rooms_from_living_room": 1,
-    "exists_bedroom_with_bathroom": 1,
-    "exists_door_between_unique_rooms": 1,
-    "exists_window_in_room": 1,
-    "exists_furniture_in_room": 1,
-    "exists_window_in_unique_room_with_furniture": 1,
-    "exists_window_in_repeated_room_with_furniture": 1,
-    "exists_balcony_in_bedroom_with_furniture": 1,
-    "exists_bathroom_in_bedroom_with_furniture": 1,
-    "list_rooms_with_balcony": 1,
-    "plan_shape": 1,
-    "unique_room_shape": 1,
-    "compare_unique_room_areas": 1,
-    "list_facades_for_unique_room": 1,
-    "list_furniture_in_unique_room": 1,
-    "exists_room_in_region": 1,
-    "exists_furniture_in_region": 1,
-    "locate_entrance": 1,
-    "list_adjacent_rooms": 1,
-    "list_rooms_on_facade": 1,
-    "locate_unique_room": 1,
-    "locate_repeated_room_with_furniture": 1,
-    "compare_unique_room_positions": 1
+    "count_outline_corners": 1.0,
+    "count_inside_walls_meeting_facade": 1.0,
+    "count_structures_in_plan": 1.0,
+    "count_rooms_in_plan": 1.0,
+    "count_furniture_in_plan": 1.18,
+    "count_structures_by_direction": 1.0,
+    "count_total_rooms": 1.0,
+    "count_total_rooms_with_windows": 1.0,
+    "count_walls_with_openings": 1.0,
+    "compare_openings_in_plan": 1.0,
+    "difference_openings_in_plan": 1.0,
+    "compare_structures_by_direction": 1.0,
+    "count_windows_in_room": 1.14,
+    "count_openings_in_region": 1.0,
+    "count_rooms_in_region": 1.17,
+    "count_furniture_in_region": 1.0,
+    "compare_openings_in_region": 1.0,
+    "most_opening_in_region": 1.0,
+    "compare_openings_between_regions": 1.0,
+    "count_windows_on_facade": 1.0,
+    "compare_windows_between_facades": 1.0,
+    "most_windows_on_facade": 1.0,
+    "exists_window_in_entrance_wall": 1.35,
+    "count_total_rooms_from_living_room": 1.0,
+    "exists_bedroom_with_bathroom": 1.0,
+    "exists_door_between_unique_rooms": 4.97,
+    "exists_window_in_room": 1.19,
+    "exists_furniture_in_room": 1.16,
+    "exists_window_in_unique_room_with_furniture": 1.42,
+    "exists_window_in_repeated_room_with_furniture": 1.0,
+    "exists_balcony_in_bedroom_with_furniture": 1.25,
+    "exists_bathroom_in_bedroom_with_furniture": 2.81,
+    "list_rooms_with_balcony": 1.0,
+    "plan_shape": 1.26,
+    "unique_room_shape": 1.0,
+    "compare_unique_room_areas": 7.32,
+    "list_facades_for_unique_room": 1.0,
+    "list_furniture_in_unique_room": 1.0,
+    "exists_room_in_region": 1.17,
+    "exists_furniture_in_region": 1.0,
+    "locate_entrance": 1.0,
+    "list_adjacent_rooms": 1.0,
+    "list_rooms_on_facade": 1.0,
+    "locate_unique_room": 1.0,
+    "locate_repeated_room_with_furniture": 1.0,
+    "compare_unique_room_positions": 1.0
+  },
+  "balanced_answers": [
+    "exists_door_between_unique_rooms",
+    "exists_window_in_entrance_wall",
+    "exists_balcony_in_bedroom_with_furniture",
+    "exists_bathroom_in_bedroom_with_furniture",
+    "plan_shape"
+  ],
+  "fixed_wording": {
+    "share": 0.95,
+    "min_asked": 100,
+    "keep": 0.2,
+    "max_share": 0.2
+  },
+  "fixed_wordings": {
+    "compare_unique_room_areas": {
+      "first=bathroom|second=storage": 0.9755,
+      "first=bedroom|second=bathroom": 0.9981,
+      "first=kitchen|second=bathroom": 0.998,
+      "first=kitchen|second=storage": 1.0
+    },
+    "count_furniture_in_plan": {
+      "class=coffee table": 0.9894,
+      "class=hob": 0.9922,
+      "class=sink": 1.0,
+      "class=sofa": 0.9974
+    },
+    "count_windows_in_room": {
+      "class=window|room=balcony|rooms=1": 1.0,
+      "class=window|room=balcony|rooms=2": 1.0
+    },
+    "count_rooms_in_region": {
+      "class=living|column=1|row=1": 0.9992,
+      "class=living|column=1|row=2": 0.9991,
+      "class=living|column=2|row=1": 0.9987,
+      "class=living|column=2|row=2": 0.9971
+    },
+    "exists_door_between_unique_rooms": {
+      "first=bathroom|second=storage": 1.0,
+      "first=kitchen|second=bathroom": 1.0,
+      "first=kitchen|second=bedroom": 1.0,
+      "first=kitchen|second=storage": 1.0,
+      "first=living|second=bedroom": 1.0,
+      "first=living|second=kitchen": 1.0,
+      "first=living|second=storage": 1.0
+    },
+    "exists_window_in_room": {
+      "class=window|room=kitchen|rooms=1": 0.9972
+    },
+    "exists_furniture_in_room": {
+      "class=coffee table|room=living|rooms=1": 0.9928,
+      "class=desk|room=bedroom|rooms=3": 0.9685,
+      "class=desk|room=bedroom|rooms=4": 0.9893,
+      "class=desk|room=bedroom|rooms=5": 0.9928,
+      "class=desk|room=bedroom|rooms=6": 1.0,
+      "class=fridge|room=living|rooms=1": 0.9749,
+      "class=washer|room=bathroom|rooms=2": 0.9785,
+      "class=washer|room=bathroom|rooms=3": 0.9978
+    },
+    "exists_window_in_unique_room_with_furniture": {
+      "class=window|item=counter": 0.9963,
+      "class=window|item=fridge": 0.9974,
+      "class=window|item=hob": 0.9977,
+      "class=window|item=sink": 0.9977
+    },
+    "exists_room_in_region": {
+      "class=living|column=1|row=1": 0.9991,
+      "class=living|column=1|row=2": 0.9987,
+      "class=living|column=2|row=1": 0.9988,
+      "class=living|column=2|row=2": 0.9964
+    }
+  },
+  "answer_shares": {
+    "plan_shape": {
+      "False": 0.6024,
+      "True": 0.3976
+    },
+    "exists_door_between_unique_rooms": {
+      "True": 0.6484,
+      "False": 0.3516
+    },
+    "exists_window_in_entrance_wall": {
+      "True": 0.6289,
+      "False": 0.3711
+    },
+    "exists_balcony_in_bedroom_with_furniture": {
+      "True": 0.5993,
+      "False": 0.4007
+    },
+    "exists_bathroom_in_bedroom_with_furniture": {
+      "False": 0.8218,
+      "True": 0.1782
+    }
+  },
+  "fixed_keep": {
+    "compare_unique_room_areas": 0.0299,
+    "count_furniture_in_plan": 0.2,
+    "count_windows_in_room": 0.2,
+    "count_rooms_in_region": 0.2,
+    "exists_door_between_unique_rooms": 0.0515,
+    "exists_window_in_room": 0.2,
+    "exists_furniture_in_room": 0.2,
+    "exists_window_in_unique_room_with_furniture": 0.2,
+    "exists_room_in_region": 0.2
   }
 }

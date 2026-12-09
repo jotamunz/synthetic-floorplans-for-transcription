@@ -54,7 +54,7 @@ another, never about single labelled nodes: an element is named by what it is, s
 from datasets import load_dataset
 
 plans = load_dataset("jotamunz/synthetic-floorplans-qa", split="train")
-plans[3]["conversations"]  # ten questions and their answers, in sentences
+plans[3]["conversations"]  # twenty questions and their answers, in sentences
 plans[3]["questions"]      # the same questions, each with its family, tags and answer's value
 ```
 
@@ -94,14 +94,18 @@ family's, and its `relations` those its target follows ([below](#what-a-question
 
 ## Conversations
 
-Each plan gets a conversation of 10 questions, each from a different family. A question is picked in two
-steps:
+Each plan gets a conversation of 20 questions, each from a different family. A question is picked in
+three steps:
 
 1. **A family**, at random by its weight among the families the plan can be asked and has not been asked
-   yet. Every family weighs the same, so a family with many targets, such as `exists_furniture_in_region`, is asked
-   as often as one with a single target, such as `count_total_rooms`. A family that does not apply to a plan has
-   no targets there and is never picked for it, such as the location of the entrance in a plan without
-   exactly one, so no question is ever asked without an answer.
+   yet. A family's weight, set by `balance_qa.py`, is one over the share of its questions step 3 keeps, so
+   that every family is asked about as often as it would be were none skipped, and a family with many
+   targets, such as `exists_furniture_in_region`, as often as one with a single target, such as
+   `count_total_rooms`; a weight can at most about double how often a family is asked, as each is asked at
+   most once a plan, so a family whose questions are mostly skipped, such as `compare_unique_room_areas`,
+   stays rarer. A family that does not apply to a plan has no targets there and is never picked for it,
+   such as the location of the entrance in a plan without exactly one, so no question is ever asked
+   without an answer.
 2. **A target** of it, every target alike, except in the families whose answers lean one way within a
    plan, which balance them:
    - counts: `count_inside_walls_meeting_facade`, `count_openings_in_region`, `count_rooms_in_region`,
@@ -119,6 +123,26 @@ steps:
    `exists_window_in_room`, groups all its targets by answer, so `True` and `False` are alike. So when one facade of a plan has no windows and three
    have some, the facade without is asked as often as the other three together, and the entrance, which
    faces one facade of four, is asked about its own facade half the time.
+3. **Kept or not**, by how the answers fall across plans, measured beforehand on the training split's
+   plans (`balance_qa.py`), the same measurement serving every split. A question not kept leaves
+   its place to another family, so the plan still gets 20 questions, and a family whose questions are
+   skipped is asked less often than its weight alone would make it.
+   - **Questions whose wording fixes the answer** are kept 1 time in 5 at most. A wording is what a
+     question names, the same whatever its words, such as a door between the living room and the kitchen;
+     its answer is fixed when one answer is given in at least 95% of the plans it is asked, asked at least
+     100 times. Such a question is true, as every kitchen in the set opens off the living room, but
+     answered from the question alone, so it is asked now and then rather than not at all. Any family can
+     have such wordings, such as whether the kitchen has a window or how many sofas a plan has. In a
+     family whose questions are mostly fixed, they are kept less often still, so that they are at most 20%
+     of the family's questions in the set: in `compare_unique_room_areas`, where only the kitchen against a
+     bedroom is not fixed, and in `exists_door_between_unique_rooms`, where only the pairs with a bathroom
+     are not.
+   - **The other questions of the families whose answers lean one way across plans**, where balancing
+     within a plan cannot help, as for a family with one target per plan: `exists_door_between_unique_rooms`,
+     `exists_window_in_entrance_wall`, `exists_balcony_in_bedroom_with_furniture`,
+     `exists_bathroom_in_bedroom_with_furniture` and `plan_shape`. A question is kept as often as its family's rarest answer against its own: a family
+     answering `True` 80% of the time keeps a `True` question 20 times in 80 and every `False` one, so over
+     the set these questions answer `True` and `False` alike.
 
 The picks and all word choices come from a random generator seeded by the plan, so a plan always gets the
 same conversation.
@@ -338,12 +362,14 @@ In the order of the table:
   - `unique_room_shape` asks about each kind the plan has a single room of, balconies left out,
     measured by the box around the area the walls it `borders` close, so an L-shaped room is as tall
     and wide as its arms reach.
-  - `compare_unique_room_areas` asks which of two such rooms is larger by that area.
+  - `compare_unique_room_areas` asks which of two such rooms is larger by that area, leaving out the
+    living room, which is the larger in almost every pair.
   - None asks about a room whose walls close no area.
 - **`count_structures_in_plan`** and **`count_structures_by_direction`** ask about every structure: outside
   and inside walls, follow one `joined`; their segments, doors and windows none. The second asks each
   horizontal and vertical.
-- **`count_rooms_in_plan`** asks about the 6 kinds of room, balconies among them, and
+- **`count_rooms_in_plan`** asks about 5 kinds of room, balconies among them, leaving out the living
+  room, as every plan has exactly one, and
   **`count_furniture_in_plan`** about the 21 classes of furniture.
 - **`count_total_rooms`** counts the record's rooms, balconies left out.
 - **`count_total_rooms_with_windows`** and **`count_walls_with_openings`** ask about those with an opening
@@ -367,6 +393,8 @@ In the order of the table:
   about doors and windows, the 6 kinds of room and the 21 classes of furniture, each in the 4 halves and
   the 4 quarters. They count what lies clearly in the region, and are not asked of a class and region
   where anything of the class lies partly there, as the count would hang on where the drawing is cut.
+  They ask only about classes the plan has, so that a count of `0` means the class lies elsewhere in
+  the plan, not that the plan has none, which `count_rooms_in_plan` and `count_furniture_in_plan` ask.
 - **`compare_openings_in_region`**, **`most_opening_in_region`** and **`compare_openings_between_regions`**
   are not asked when every place they count has none of the class only because what the plan has of it
   lies in the central band beside those places: the drawing would show it there while the answer says
@@ -429,7 +457,9 @@ In the order of the table:
   classes of furniture, each in the 4 halves and the 4 quarters. The answer is `True` when one lies
   clearly in the region. They are not asked when none does but one lies partly there, as the drawing would
   show it there while the answer says there is none; so `False` means that nothing of the class lies in
-  the region even in part. A living room, large and often across the middle, is seldom asked about.
+  the region even in part. Like the count families, they ask only about classes the plan has, so `False`
+  means the class lies elsewhere. A living room, large and often across the middle, is seldom asked
+  about.
 - **`list_rooms_with_balcony`** lists one kind per room with a balcony, and its sentence names each kind
   by how many of the plan's rooms of it have one, so that it never has to tell rooms of a kind apart:
   "The living room and one of the bedrooms have a balcony."

@@ -890,12 +890,14 @@ def count_in_plan_family(name: str, kinds: tuple) -> Family:
 def count_in_region_family(name: str, kinds: tuple, relations: int = 0) -> Family:
     """How many of a class lie clearly in a half or a quarter of the plan, for each of `kinds`, as `placement`
     places them; not asked where any lies partly there, as the count would hang on where the drawing is
-    cut. Worded as `count_in_region` in the vocabulary. `relations` is 1 for rooms, which have no points
-    and lie where the walls they `borders` close their area."""
+    cut. Only asked of classes the plan has, so that a count of none means they lie elsewhere and not that
+    the plan has none, which `count_in_plan_family` asks. Worded as `count_in_region` in the vocabulary.
+    `relations` is 1 for rooms, which have no points and lie where the walls they `borders` close their
+    area."""
     return Family(name=name, operations=("count",), frame=("region",), relations=relations,
                   balance=("class",), bucket=count_bucket,
                   find_targets=lambda facts: [{"class": kind, "row": row, "column": column}
-                                              for kind in kinds for row, column in REGIONS
+                                              for kind in kinds if facts.counts[kind] for row, column in REGIONS
                                               if clear_count(facts, kind, row, column)],
                   compute_answer=lambda facts, target: count_in_region(facts, target["class"], target["row"],
                                                                        target["column"]),
@@ -907,12 +909,12 @@ def count_in_region_family(name: str, kinds: tuple, relations: int = 0) -> Famil
 def exists_in_region_family(name: str, kinds: tuple, relations: int = 0) -> Family:
     """Whether there is one of a class in a half or a quarter of the plan, for each of `kinds`. Worded as
     `exists_in_region` in the vocabulary. Not asked where none lies clearly in it but one lies partly there,
-    as the drawing would show it there while the answer says there is none. `relations` as
-    `count_in_region_family` has it."""
+    as the drawing would show it there while the answer says there is none. Only asked of classes the plan
+    has, as `count_in_region_family`. `relations` as `count_in_region_family` has it."""
     return Family(name=name, operations=("exist",), frame=("region",), relations=relations,
                   balance=("class",),
                   find_targets=lambda facts: [{"class": kind, "row": row, "column": column}
-                                              for kind in kinds for row, column in REGIONS
+                                              for kind in kinds if facts.counts[kind] for row, column in REGIONS
                                               if clear_exists(facts, kind, row, column)],
                   compute_answer=lambda facts, target: count_in_region(
                       facts, target["class"], target["row"], target["column"]) > 0,
@@ -970,19 +972,20 @@ FAMILIES = [
                                        and clearly_apart(*room_extent(facts, kind), ASPECT_MARGIN)],
            compute_answer=lambda facts, target: room_extent(facts, target["room"])[1] > room_extent(facts, target["room"])[0],
            phrase=lambda rng, target, taller: phrase_taller_than_wide(rng, "unique_room_shape", target["room"], taller)),
-    # Which of two rooms that only appear once in the plan, is larger by area. Balconies left out.
+    # Which of two rooms that only appear once in the plan, is larger by area. Balconies and living room left out.
     Family(name="compare_unique_room_areas", operations=("shape", "compare"), frame=("plan",), relations=1,
            find_targets=lambda facts: [{"first": first, "second": second}
                                        for first, second in combinations(
-                                           [kind for kind in without(ROOMS, "balcony") if facts.counts[kind] == 1], 2)
+                                           [kind for kind in without(ROOMS, "balcony", "living")
+                                            if facts.counts[kind] == 1], 2)
                                        if areas_told_apart(facts, first, second)],
            compute_answer=lambda facts, target: larger_room(facts, target["first"], target["second"]),
            phrase=phrase_compare_room_areas),
 
     # COUNT IN PLAN
-    # How many of a structure, a kind of room or a piece of furniture the whole plan has.
+    # How many of a structure, a kind of room or a piece of furniture the whole plan has. The living room left out.
     count_in_plan_family("count_structures_in_plan", STRUCTURES),
-    count_in_plan_family("count_rooms_in_plan", ROOMS),
+    count_in_plan_family("count_rooms_in_plan", without(ROOMS, "living")),
     count_in_plan_family("count_furniture_in_plan", FURNITURE),
     # How many of a structure run one way: walls as the drawing shows them, or wall segments as the record holds them.
     Family(name="count_structures_by_direction", operations=("count",), frame=("plan", "direction"),

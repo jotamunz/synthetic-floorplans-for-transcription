@@ -146,7 +146,7 @@ set's class names in `captioning_config/shared_vocabulary.json`, shared by every
 
 ### QA
 
-The same plans, each with its true record, a conversation of ten questions about the plan, answered in
+The same plans, each with its true record, a conversation of twenty questions about the plan, answered in
 sentences, and the same questions again with their family, what answering them takes (operations, frame
 and how many relations they follow) and their answers as plain values. The questions come from 46
 families, from counting windows on a facade to whether the wall with the entrance has a window, and are
@@ -167,4 +167,10 @@ uv run create_qa.py --dataset-dir ./synthetic --split val --output-dir ./qa
 
 The families are in `qa_families.py`, the facts they are answered from in `plan_facts.py`, their words in
 `captioning_config/qa_vocabulary.json`, and how often each is picked in `captioning_config/qa_sampling.json`.
+That config also holds how the answers fall across plans: the wordings whose answer is fixed, which the
+build asks only now and then, at most a fifth of any family's questions, and how often the families it
+lists in `balanced_answers` give each answer, which the build balances; and the family weights that make
+up for the questions so skipped. `uv run balance_qa.py --dataset-dir ./synthetic --split train` measures
+and sets all of it, before a build and again whenever a family's targets, `balanced_answers` or
+`fixed_wording` change.
 `describe_qa.py`, the build's last step, counts what a build holds in `qa/metadata.json`.
