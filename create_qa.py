@@ -54,7 +54,8 @@ FEATURES = Features({"id": Value("string"), "image": ImageFeature(), "record": R
                      "conversations": List({"from": Value("string"), "value": Value("string")}),
                      "questions": List({"family": Value("string"), "operations": List(Value("string")),
                                         "frame": List(Value("string")), "relations": Value("int64"),
-                                        "question": Value("string"), "answer": Value("string")})})
+                                        "question": Value("string"), "answer_type": Value("string"),
+                                        "answer": Value("string")})})
 SCHEMA = FEATURES.arrow_schema
 
 
@@ -117,17 +118,20 @@ def pick(rng: random.Random, facts: Facts) -> list:
 
 
 def columns(record: dict) -> dict:
-    """The plan's conversation, and beside it each question with its family, what answering it takes and its
-    answer's value."""
+    """The plan's conversation, and beside it each question with its family, what answering it takes, and its
+    answer as JSON of the form its answer type says (`Family.answer`)."""
     rng = random.Random(record["seed"])
     facts = Facts(record)
     turns, questions = [], []
     for family, target, value in pick(rng, facts):
-        question, answer = family.phrase(rng, target, value)
+        # A question that turns its target round gives back its value as asked.
+        question, answer, *asked = family.phrase(rng, target, value)
+        value = asked[0] if asked else value
         turns += [{"from": "human", "value": f"{IMAGE_TOKEN}\n{RECORD_TOKEN}\n{question}" if not turns else question},
                   {"from": "gpt", "value": answer}]
         questions.append({"family": family.name, "operations": list(family.operations), "frame": list(family.frame),
-                          "relations": family.relations_of(target), "question": question, "answer": str(value)})
+                          "relations": family.relations_of(target), "question": question,
+                          "answer_type": family.answer_type, "answer": family.answer(target, value)})
     return {"conversations": turns, "questions": questions}
 
 

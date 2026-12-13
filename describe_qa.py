@@ -1,5 +1,5 @@
 """A QA dataset folder's `metadata.json`, counting per split its plans and the questions they are asked: by
-family, by operation, by frame and by how many relations they follow, and per family how often each raw
+family, by operation, by frame and by how many relations they follow, and per family how often each
 answer is given; and its card copied in as `README.md`. It reads the shards as they were written, so it
 describes what a build actually holds.
 
@@ -24,6 +24,14 @@ def by_count(counter: Counter) -> dict:
     return dict(counter.most_common())
 
 
+def answer_given(question: dict) -> str:
+    """A question's answer as counted: its JSON, or for a choice the option it gives, not the options
+    offered beside it."""
+    if question["answer_type"] == "choice":
+        return json.dumps(json.loads(question["answer"])["correct"])
+    return question["answer"]
+
+
 def describe(shards: list) -> dict:
     """The counts of a split, from its Parquet shards."""
     seeds, per_plan = [], Counter()
@@ -39,7 +47,7 @@ def describe(shards: list) -> dict:
                     operations.update(question["operations"])
                     frames.update(question["frame"])
                     relations[question["relations"]] += 1
-                    answers.setdefault(question["family"], Counter())[question["answer"]] += 1
+                    answers.setdefault(question["family"], Counter())[answer_given(question)] += 1
     return {"plans": len(seeds), "seeds": [min(seeds), max(seeds)], "shards": len(shards),
             "questions": sum(families.values()),
             "questions per plan": dict(sorted(per_plan.items())),

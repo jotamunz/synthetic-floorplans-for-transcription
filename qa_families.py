@@ -12,6 +12,7 @@ against it.
         question, answer = family.phrase(rng, target, value)
 """
 
+import json
 import random
 from collections import Counter
 from collections.abc import Callable
@@ -70,9 +71,13 @@ class Family:
     walls and segments, gives `relations` as a function of the target; `relations_of` reads either.
 
     `find_targets` lists every target a plan can be asked about, `compute_answer` works out the answer for
-    one as a value, and `phrase` puts question and answer in words, the answer as a whole sentence. The
+    one as a value, and `phrase` puts question and answer in words, the answer as a whole sentence; where
+    the question turns its target round, `phrase` gives back third the value as the question asks it. The
     value's type is the family's own, a number for one that counts, so that its two other functions agree
     on it between themselves.
+
+    `answer_type` is how the answer is stored beside the conversation, as JSON (`answer`), one of
+    `ANSWER_TYPES`; `options`, for a `choice`, lists what the question offers.
 
     A sampler picks one of a family's targets at random, every target alike, unless the family balances its
     answers. Then `balance` names the fields of a target picked alike, such as its class, and the rest, such
@@ -86,12 +91,43 @@ class Family:
     find_targets: Callable[[Facts], list]
     compute_answer: Callable[[Facts, dict], Any]
     phrase: Callable[[random.Random, dict, Any], tuple]
+    answer_type: str
+    options: Callable[[dict], list] | None = None
     balance: tuple | None = None
     bucket: Callable[[Any], str] = str
+
+    def __post_init__(self):
+        if self.answer_type not in ANSWER_TYPES:
+            raise ValueError(f"{self.name} has answer type {self.answer_type!r}, not one of {ANSWER_TYPES}")
+        if (self.answer_type == "choice") != (self.options is not None):
+            raise ValueError(f"{self.name}: a choice, and only a choice, has options")
 
     def relations_of(self, target: dict) -> int:
         """How many relationships a question of this family about a target follows."""
         return self.relations(target) if callable(self.relations) else self.relations
+
+    def answer(self, target: dict, value) -> str:
+        """The answer to a target as stored, JSON of the form its `answer_type` says: `bool` true or false;
+        `number` an integer, negative for a difference that is; `choice` the answer as `correct` among
+        the `options` the question offers, 'same' among them where the two can tie; `list` the items,
+        repeated as often as there are, in no order that matters, empty for none; `location` the `facade`
+        and the `region` the question asks for, of those it frames. Every word is a value's own, a class
+        or a side as the record names it, never one of the sentence's."""
+        if self.answer_type == "bool":
+            stored = bool(value)
+        elif self.answer_type == "number":
+            stored = int(value)
+        elif self.answer_type == "choice":
+            stored = {"correct": value, "options": self.options(target)}
+        elif self.answer_type == "list":
+            stored = value.split(", ") if value not in ("", "none") else []
+        else:
+            stored = dict(zip([part for part in ("facade", "region") if part in self.frame], value.split(", ")))
+        return json.dumps(stored)
+
+
+#: The forms an answer is stored in, as `Family.answer` writes them.
+ANSWER_TYPES = ("bool", "number", "choice", "list", "location")
 
 
 #: The classes of walls as the drawing shows them, each a chain of the record's segments.
@@ -818,7 +854,8 @@ def room_position(facts: Facts, first: str, second: str, axis: str) -> str | Non
 
 def phrase_room_positions(rng: random.Random, target: dict, position: str) -> tuple:
     """'Is the kitchen above or below the bathroom?' 'The kitchen is above the bathroom.' The two rooms are
-    asked about in either order, the position turned round with them."""
+    asked about in either order, the position turned round with them, and given back as asked, the first
+    room's against the second's."""
     words = VOCABULARY["compare_unique_room_positions"]
     kinds = [target["first"], target["second"]]
     if rng.random() < 0.5:
@@ -826,7 +863,7 @@ def phrase_room_positions(rng: random.Random, target: dict, position: str) -> tu
         position = OPPOSITE[position]
     names = {"first": class_name(rng, kinds[0])[0], "second": class_name(rng, kinds[1])[0], "plan": plan_name(rng)}
     question = rng.choice(words["questions"][target["axis"]]).format(**names)
-    return question, words["answer"].format(position=words["positions"][position], **names)
+    return question, words["answer"].format(position=words["positions"][position], **names), position
 
 
 def room_facades(facts: Facts, kind: str) -> str:
@@ -880,7 +917,7 @@ def count_in_plan_family(name: str, kinds: tuple) -> Family:
     """How many of a class the whole plan has, for each of `kinds`: walls as the drawing shows them, or wall
     segments as the record holds them. Worded as `count_in_plan` in the vocabulary. A whole wall follows
     `joined` once, anything else nothing."""
-    return Family(name=name, operations=("count",), frame=("plan",), relations=lambda target: wall_hop(target["class"]),
+    return Family(name=name, answer_type="number", operations=("count",), frame=("plan",), relations=lambda target: wall_hop(target["class"]),
                   find_targets=lambda facts: [{"class": kind} for kind in kinds],
                   compute_answer=lambda facts, target: facts.counts[target["class"]],
                   phrase=lambda rng, target, count: phrase_count(rng, "count_in_plan", target["class"],
@@ -894,7 +931,7 @@ def count_in_region_family(name: str, kinds: tuple, relations: int = 0) -> Famil
     the plan has none, which `count_in_plan_family` asks. Worded as `count_in_region` in the vocabulary.
     `relations` is 1 for rooms, which have no points and lie where the walls they `borders` close their
     area."""
-    return Family(name=name, operations=("count",), frame=("region",), relations=relations,
+    return Family(name=name, answer_type="number", operations=("count",), frame=("region",), relations=relations,
                   balance=("class",), bucket=count_bucket,
                   find_targets=lambda facts: [{"class": kind, "row": row, "column": column}
                                               for kind in kinds if facts.counts[kind] for row, column in REGIONS
@@ -911,7 +948,7 @@ def exists_in_region_family(name: str, kinds: tuple, relations: int = 0) -> Fami
     `exists_in_region` in the vocabulary. Not asked where none lies clearly in it but one lies partly there,
     as the drawing would show it there while the answer says there is none. Only asked of classes the plan
     has, as `count_in_region_family`. `relations` as `count_in_region_family` has it."""
-    return Family(name=name, operations=("exist",), frame=("region",), relations=relations,
+    return Family(name=name, answer_type="bool", operations=("exist",), frame=("region",), relations=relations,
                   balance=("class",),
                   find_targets=lambda facts: [{"class": kind, "row": row, "column": column}
                                               for kind in kinds if facts.counts[kind] for row, column in REGIONS
@@ -931,7 +968,7 @@ def repeated_room_family(name: str, asked: str, kinds: tuple, relations: int) ->
     two, `borders` to the door between them and to the other room; finding the room by the furniture one
     more. Worded as `exists_in_room_with` in the vocabulary for a window, as the family itself otherwise."""
     section = "exists_in_room_with" if asked == "window" else name
-    return Family(name=name, operations=("exist",), frame=("plan",), relations=relations, balance=(),
+    return Family(name=name, answer_type="bool", operations=("exist",), frame=("plan",), relations=relations, balance=(),
                   find_targets=lambda facts: [{"class": asked, "room": kind, "item": item}
                                               for kind in kinds for item in OPTIONAL_FURNITURE[kind]
                                               if told_apart_by_item(facts, kind, item, asked)],
@@ -946,12 +983,12 @@ def repeated_room_family(name: str, asked: str, kinds: tuple, relations: int) ->
 FAMILIES = [
     # GEOMETRY
     # How many corners the plan's outline has, where outside walls meet at an angle, outwards or inwards.
-    Family(name="count_outline_corners", operations=("count",), frame=("plan",), relations=1,
+    Family(name="count_outline_corners", answer_type="number", operations=("count",), frame=("plan",), relations=1,
            find_targets=lambda facts: [{}],
            compute_answer=lambda facts, target: facts.outline_corners,
            phrase=phrase_outline_corners),
     # How many inside walls meet a facade: run into an outside wall facing that way.
-    Family(name="count_inside_walls_meeting_facade", operations=("count",), frame=("facade",), relations=2,
+    Family(name="count_inside_walls_meeting_facade", answer_type="number", operations=("count",), frame=("facade",), relations=2,
            balance=(), bucket=count_bucket,
            find_targets=lambda facts: [{"facade": facade} for facade in FACADES],
            compute_answer=lambda facts, target: sum(target["facade"] in facades
@@ -960,12 +997,12 @@ FAMILIES = [
 
     # SHAPE
     # Whether the plan is taller than it is wide, by its outside walls.
-    Family(name="plan_shape", operations=("shape",), frame=("plan",), relations=0,
+    Family(name="plan_shape", answer_type="bool", operations=("shape",), frame=("plan",), relations=0,
            find_targets=lambda facts: [{}] if clearly_apart(*plan_extent(facts), ASPECT_MARGIN) else [],
            compute_answer=lambda facts, target: plan_extent(facts)[1] > plan_extent(facts)[0],
            phrase=lambda rng, target, taller: phrase_taller_than_wide(rng, "plan_shape", None, taller)),
     # Whether a room that only appears once in the plan is taller than it is wide. Balconies left out.
-    Family(name="unique_room_shape", operations=("shape",), frame=("plan",), relations=1,
+    Family(name="unique_room_shape", answer_type="bool", operations=("shape",), frame=("plan",), relations=1,
            balance=(),
            find_targets=lambda facts: [{"room": kind} for kind in without(ROOMS, "balcony")
                                        if facts.counts[kind] == 1
@@ -973,7 +1010,8 @@ FAMILIES = [
            compute_answer=lambda facts, target: room_extent(facts, target["room"])[1] > room_extent(facts, target["room"])[0],
            phrase=lambda rng, target, taller: phrase_taller_than_wide(rng, "unique_room_shape", target["room"], taller)),
     # Which of two rooms that only appear once in the plan, is larger by area. Balconies and living room left out.
-    Family(name="compare_unique_room_areas", operations=("shape", "compare"), frame=("plan",), relations=1,
+    Family(name="compare_unique_room_areas", answer_type="choice", options=lambda target: [target["first"], target["second"]],
+           operations=("shape", "compare"), frame=("plan",), relations=1,
            find_targets=lambda facts: [{"first": first, "second": second}
                                        for first, second in combinations(
                                            [kind for kind in without(ROOMS, "balcony", "living")
@@ -988,7 +1026,7 @@ FAMILIES = [
     count_in_plan_family("count_rooms_in_plan", without(ROOMS, "living")),
     count_in_plan_family("count_furniture_in_plan", FURNITURE),
     # How many of a structure run one way: walls as the drawing shows them, or wall segments as the record holds them.
-    Family(name="count_structures_by_direction", operations=("count",), frame=("plan", "direction"),
+    Family(name="count_structures_by_direction", answer_type="number", operations=("count",), frame=("plan", "direction"),
            relations=lambda target: wall_hop(target["class"]),
            find_targets=lambda facts: [{"class": kind, "direction": direction}
                                        for kind in STRUCTURES
@@ -998,39 +1036,41 @@ FAMILIES = [
                rng, "count_structures_by_direction", target["class"],
                {"plan": plan_name(rng), "direction": VOCABULARY["directions"][target["direction"]]}, count)),
     # How many rooms the plan has in all, as its record holds them, balconies left out.
-    Family(name="count_total_rooms", operations=("count",), frame=("plan",), relations=0,
+    Family(name="count_total_rooms", answer_type="number", operations=("count",), frame=("plan",), relations=0,
            find_targets=lambda facts: [{"class": "room"}],
            compute_answer=lambda facts, target: len(facts.rooms),
            phrase=lambda rng, target, count: phrase_count(rng, "count_total_rooms", "room", {"plan": plan_name(rng)}, count)),
     # How many rooms have a window, or have none. Balconies don't count
-    Family(name="count_total_rooms_with_windows", operations=("count",), frame=("plan",), relations=1,
+    Family(name="count_total_rooms_with_windows", answer_type="number", operations=("count",), frame=("plan",), relations=1,
            find_targets=lambda facts: [{"class": "window", "has": has} for has in (True, False)],
            compute_answer=lambda facts, target: count_holders_with(facts, "room", target["class"], target["has"]),
            phrase=lambda rng, target, count: phrase_count_holders_with(rng, "room", target, count)),
     # How many walls of a class have an opening, or have none: walls as the drawing shows them, or wall
     # segments as the record holds them. Each wall only with the opening it can hold:
     # an outside wall with windows, an inside wall with doors.
-    Family(name="count_walls_with_openings", operations=("count",), frame=("plan",),
+    Family(name="count_walls_with_openings", answer_type="number", operations=("count",), frame=("plan",),
            relations=lambda target: 1 + wall_hop(target["holder"]),
            find_targets=lambda facts: [{"holder": holder, "class": "window" if holder.startswith("outside") else "door",
                                         "has": has} for holder in WALLS for has in (True, False)],
            compute_answer=lambda facts, target: count_holders_with(facts, target["holder"], target["class"], target["has"]),
            phrase=lambda rng, target, count: phrase_count_holders_with(rng, target["holder"], target, count)),
     # Which of two openings the plan has more of.
-    Family(name="compare_openings_in_plan", operations=("count", "compare"), frame=("plan",), relations=0,
+    Family(name="compare_openings_in_plan", answer_type="choice", options=lambda target: [target["first"], target["second"], "same"],
+           operations=("count", "compare"), frame=("plan",), relations=0,
            find_targets=lambda facts: [{"first": first, "second": second}
                                        for first, second in combinations(OPENINGS, 2)],
            compute_answer=lambda facts, target: more_of(facts, target["first"], target["second"]),
            phrase=phrase_compare),
     # How many more of one opening the plan has than of another: negative when it has fewer.
-    Family(name="difference_openings_in_plan", operations=("count", "compare"), frame=("plan",), relations=0,
+    Family(name="difference_openings_in_plan", answer_type="number", operations=("count", "compare"), frame=("plan",), relations=0,
            find_targets=lambda facts: [{"first": first, "second": second}
                                        for pair in combinations(OPENINGS, 2)
                                        for first, second in (pair, pair[::-1])],
            compute_answer=lambda facts, target: facts.counts[target["first"]] - facts.counts[target["second"]],
            phrase=phrase_difference),
     # Which way more of a structure run, horizontal or vertical. Outside walls don't count as they are always the same
-    Family(name="compare_structures_by_direction", operations=("count", "compare"), frame=("plan", "direction"),
+    Family(name="compare_structures_by_direction", answer_type="choice", options=lambda target: [*VOCABULARY["directions"], "same"],
+           operations=("count", "compare"), frame=("plan", "direction"),
            relations=lambda target: wall_hop(target["class"]),
            find_targets=lambda facts: [{"class": kind} for kind in without(STRUCTURES, "outside wall")],
            compute_answer=lambda facts, target: more_in(
@@ -1040,7 +1080,7 @@ FAMILIES = [
                rng, "compare_structures_by_direction", target["class"], VOCABULARY["directions"],
                VOCABULARY["directions"], more)),
     # How many rooms open off the living room, balconies left out.
-    Family(name="count_total_rooms_from_living_room", operations=("count",), frame=("plan",), relations=2,
+    Family(name="count_total_rooms_from_living_room", answer_type="number", operations=("count",), frame=("plan",), relations=2,
            find_targets=lambda facts: [{"room": "living", "node": node} for node in [living_room(facts)]
                                        if node is not None],
            compute_answer=lambda facts, target: count_rooms_off(facts, target["node"]),
@@ -1048,7 +1088,7 @@ FAMILIES = [
 
     # COUNT IN ROOM
     # How many windows all the rooms of a kind have.
-    Family(name="count_windows_in_room", operations=("count",), frame=("plan",), relations=1,
+    Family(name="count_windows_in_room", answer_type="number", operations=("count",), frame=("plan",), relations=1,
            find_targets=lambda facts: [{"class": "window", "room": kind, "rooms": facts.counts[kind]}
                                        for kind in ROOMS if facts.counts[kind]],
            compute_answer=lambda facts, target: count_windows_in_room(facts, target["room"]),
@@ -1060,7 +1100,8 @@ FAMILIES = [
     count_in_region_family("count_rooms_in_region", ROOMS, relations=1),
     count_in_region_family("count_furniture_in_region", FURNITURE),
     # Which of two openings a half or a quarter of the plan has more of.
-    Family(name="compare_openings_in_region", operations=("count", "compare"), frame=("region",), relations=0,
+    Family(name="compare_openings_in_region", answer_type="choice", options=lambda target: [target["first"], target["second"], "same"],
+           operations=("count", "compare"), frame=("region",), relations=0,
            balance=("first", "second"),
            find_targets=lambda facts: [{"first": first, "second": second, "row": row, "column": column}
                                        for first, second in combinations(OPENINGS, 2)
@@ -1073,7 +1114,7 @@ FAMILIES = [
                rng, target, more, "compare_openings_in_region",
                lambda: {"region": region_name(rng, target["row"], target["column"], plan_name(rng))})),
     # Which quarter of the plan has the most of an opening; halves overlap, so they are left to comparisons.
-    Family(name="most_opening_in_region", operations=("count", "extreme"), frame=("region",), relations=0,
+    Family(name="most_opening_in_region", answer_type="list", operations=("count", "extreme"), frame=("region",), relations=0,
            find_targets=lambda facts: [{"class": kind} for kind in OPENINGS
                                        if told_apart(facts, (kind,), QUARTERS)],
            compute_answer=lambda facts, target: extreme_in(
@@ -1083,7 +1124,8 @@ FAMILIES = [
                rng, "most_opening_in_region", target["class"], [region_label(*quarter) for quarter in QUARTERS],
                short_region_names(rng, QUARTERS), most)),
     # In which of two parts of the plan there are more of an opening: opposite halves, or two quarters.
-    Family(name="compare_openings_between_regions", operations=("count", "compare"), frame=("region",), relations=0,
+    Family(name="compare_openings_between_regions", answer_type="choice", options=lambda target: [region_label(*target["first"]), region_label(*target["second"]), "same"],
+           operations=("count", "compare"), frame=("region",), relations=0,
            balance=("class",),
            find_targets=lambda facts: [{"class": kind, "first": first, "second": second}
                                        for kind in OPENINGS
@@ -1099,7 +1141,7 @@ FAMILIES = [
 
     # COUNT IN FACADE
     # How many windows are on a facade of the plan, by where they face.
-    Family(name="count_windows_on_facade", operations=("count",), frame=("facade",), relations=0,
+    Family(name="count_windows_on_facade", answer_type="number", operations=("count",), frame=("facade",), relations=0,
            balance=("class",), bucket=count_bucket,
            find_targets=lambda facts: [{"class": "window", "facade": facade} for facade in FACADES],
            compute_answer=lambda facts, target: count_on_facade(facts, target["class"], target["facade"]),
@@ -1107,7 +1149,8 @@ FAMILIES = [
                rng, "count_windows_on_facade", target["class"],
                {"facade": facade_name(rng, target["facade"], plan_name(rng))}, count)),
     # On which of two facades there are more windows, by where they face.
-    Family(name="compare_windows_between_facades", operations=("count", "compare"), frame=("facade",), relations=0,
+    Family(name="compare_windows_between_facades", answer_type="choice", options=lambda target: [VOCABULARY["facades"]["sides"][target[at]] for at in ("first", "second")] + ["same"],
+           operations=("count", "compare"), frame=("facade",), relations=0,
            balance=("class",),
            find_targets=lambda facts: [{"class": "window", "first": first, "second": second}
                                        for first, second in FACADE_PAIRS],
@@ -1119,7 +1162,7 @@ FAMILIES = [
                [VOCABULARY["facades"]["sides"][target[at]] for at in ("first", "second")],
                short_facade_names(rng, [target["first"], target["second"]]), more)),
     # Which facade has the most windows, by where they face.
-    Family(name="most_windows_on_facade", operations=("count", "extreme"), frame=("facade",), relations=0,
+    Family(name="most_windows_on_facade", answer_type="list", operations=("count", "extreme"), frame=("facade",), relations=0,
            find_targets=lambda facts: [{"class": "window"}],
            compute_answer=lambda facts, target: extreme_in(
                [count_on_facade(facts, target["class"], facade) for facade in FACADES],
@@ -1130,32 +1173,32 @@ FAMILIES = [
 
     # EXISTS IN PLAN
     # Whether any bedroom has a door into a bathroom of its own.
-    Family(name="exists_bedroom_with_bathroom", operations=("exist",), frame=("plan",), relations=2,
+    Family(name="exists_bedroom_with_bathroom", answer_type="bool", operations=("exist",), frame=("plan",), relations=2,
            find_targets=lambda facts: [{"room": "bedroom"}] if facts.counts["bedroom"] else [],
            compute_answer=lambda facts, target: any(facts.room_ensuites.values()),
            phrase=phrase_bedroom_with_bathroom),
     # Whether a door exists between two rooms that only appear once in the plan and share a wall. Balconies left out.
-    Family(name="exists_door_between_unique_rooms", operations=("exist",), frame=("plan",), relations=2,
+    Family(name="exists_door_between_unique_rooms", answer_type="bool", operations=("exist",), frame=("plan",), relations=2,
            balance=(),
            find_targets=lambda facts: [{"first": first, "second": second} for first, second in unique_neighbours(facts)],
            compute_answer=lambda facts, target: door_between(facts, target["first"], target["second"]),
            phrase=phrase_door_between),
     # Whether the wall the entrance stands in has a window too.
-    Family(name="exists_window_in_entrance_wall", operations=("exist",), frame=("plan",), relations=3,
+    Family(name="exists_window_in_entrance_wall", answer_type="bool", operations=("exist",), frame=("plan",), relations=3,
            find_targets=lambda facts: [{"class": "window"}] if facts.entrance is not None else [],
            compute_answer=lambda facts, target: entrance_wall_has(facts, target["class"]),
            phrase=phrase_entrance_wall_has),
 
     # EXISTS IN ROOM
     # Wether a room or all of its kind have a window. Balconies left out.
-    Family(name="exists_window_in_room", operations=("exist",), frame=("plan",), relations=1,
+    Family(name="exists_window_in_room", answer_type="bool", operations=("exist",), frame=("plan",), relations=1,
            balance=(),
            find_targets=lambda facts: [{"class": "window", "room": kind, "rooms": facts.counts[kind]}
                                        for kind in without(ROOMS, "balcony") if facts.counts[kind]],
            compute_answer=lambda facts, target: every_room_has(facts, target["room"], target["class"]),
            phrase=phrase_every_room_has),
     # Whether a room or all of its kind have a piece of furniture.
-    Family(name="exists_furniture_in_room", operations=("exist",), frame=("plan",), relations=1,
+    Family(name="exists_furniture_in_room", answer_type="bool", operations=("exist",), frame=("plan",), relations=1,
            balance=(),
            find_targets=lambda facts: [{"class": item, "room": kind, "rooms": facts.counts[kind]}
                                        for kind, items in OPTIONAL_FURNITURE.items() if facts.counts[kind]
@@ -1163,7 +1206,7 @@ FAMILIES = [
            compute_answer=lambda facts, target: every_room_has(facts, target["room"], target["class"]),
            phrase=phrase_every_room_has),
     # Whether a room that only appears once in the plan with a unique piece of furniture has a window. Balconies left out.
-    Family(name="exists_window_in_unique_room_with_furniture", operations=("exist",), frame=("plan",), relations=2,
+    Family(name="exists_window_in_unique_room_with_furniture", answer_type="bool", operations=("exist",), frame=("plan",), relations=2,
            balance=(),
            find_targets=lambda facts: [{"class": "window", "item": item} for item in FURNITURE
                                        if furniture_room(facts, item) is not None
@@ -1182,12 +1225,12 @@ FAMILIES = [
 
     # LIST IN PLAN
     # Which rooms open onto a balcony, 'none' for a plan where none does.
-    Family(name="list_rooms_with_balcony", operations=("list",), frame=("plan",), relations=2,
+    Family(name="list_rooms_with_balcony", answer_type="list", operations=("list",), frame=("plan",), relations=2,
            find_targets=lambda facts: [{"counts": room_counts(facts)}],
            compute_answer=lambda facts, target: rooms_with_balcony(facts),
            phrase=phrase_rooms_with_balcony),
     # Which rooms a room that only appears once in the plan shares a wall with, balconies left out.
-    Family(name="list_adjacent_rooms", operations=("list",), frame=("plan",), relations=2,
+    Family(name="list_adjacent_rooms", answer_type="list", operations=("list",), frame=("plan",), relations=2,
            find_targets=lambda facts: [{"room": kind, "counts": room_counts(facts)} for kind in without(ROOMS, "balcony")
                                        if facts.counts[kind] == 1],
            compute_answer=lambda facts, target: adjacent_rooms(facts, target["room"]),
@@ -1195,12 +1238,12 @@ FAMILIES = [
 
     # LIST IN FACADE
     # Which rooms lie along a facade, balconies left out.
-    Family(name="list_rooms_on_facade", operations=("list",), frame=("facade",), relations=1,
+    Family(name="list_rooms_on_facade", answer_type="list", operations=("list",), frame=("facade",), relations=1,
            find_targets=lambda facts: [{"facade": facade, "counts": room_counts(facts)} for facade in FACADES],
            compute_answer=lambda facts, target: rooms_on_facade(facts, target["facade"]),
            phrase=phrase_rooms_on_facade),
     # Which facades a room that only appears once in the plan lies along.
-    Family(name="list_facades_for_unique_room", operations=("locate", "list"), frame=("facade",), relations=1,
+    Family(name="list_facades_for_unique_room", answer_type="list", operations=("locate", "list"), frame=("facade",), relations=1,
            find_targets=lambda facts: [{"room": kind} for kind in ROOMS
                                        if facts.counts[kind] == 1 and room_facades(facts, kind)],
            compute_answer=lambda facts, target: room_facades(facts, target["room"]),
@@ -1208,7 +1251,7 @@ FAMILIES = [
 
     # LIST IN ROOM
     # What furniture a room that only appears once in the plan has, or 'none' when it has none.
-    Family(name="list_furniture_in_unique_room", operations=("list",), frame=("plan",), relations=1,
+    Family(name="list_furniture_in_unique_room", answer_type="list", operations=("list",), frame=("plan",), relations=1,
            find_targets=lambda facts: [{"room": kind} for kind in without(ROOMS, "storage")
                                        if facts.counts[kind] == 1],
            compute_answer=lambda facts, target: room_furniture_listed(facts, target["room"]),
@@ -1216,18 +1259,18 @@ FAMILIES = [
 
     # LOCATION
     # Where the plan's entrance is: the facade it faces and the part of the plan it lies in.
-    Family(name="locate_entrance", operations=("locate",), frame=("region", "facade"), relations=0,
+    Family(name="locate_entrance", answer_type="location", operations=("locate",), frame=("region", "facade"), relations=0,
            find_targets=lambda facts: [{"class": ENTRANCE}] if facts.entrance is not None else [],
            compute_answer=lambda facts, target: locate_entrance(facts),
            phrase=phrase_locate_entrance),
     # Where a room that only appears once in the plan lies.
-    Family(name="locate_unique_room", operations=("locate",), frame=("region",), relations=1,
+    Family(name="locate_unique_room", answer_type="location", operations=("locate",), frame=("region",), relations=1,
            find_targets=lambda facts: [{"room": kind} for kind in ROOMS
                                        if facts.counts[kind] == 1 and any(facts.room_place(only_room(facts, kind)))],
            compute_answer=lambda facts, target: region_label(*facts.room_place(only_room(facts, target["room"]))),
            phrase=lambda rng, target, region: phrase_room_location(rng, "locate_unique_room", target, region)),
     # Where one repeated room in a plan with a unique piece of furniture lies. Balconies left out.
-    Family(name="locate_repeated_room_with_furniture", operations=("locate",), frame=("region",), relations=2,
+    Family(name="locate_repeated_room_with_furniture", answer_type="location", operations=("locate",), frame=("region",), relations=2,
            find_targets=lambda facts: [{"room": kind, "item": item}
                                        for kind in without(ROOMS, "balcony") if facts.counts[kind] > 1
                                        for item in OPTIONAL_FURNITURE[kind]
@@ -1238,7 +1281,8 @@ FAMILIES = [
            phrase=lambda rng, target, region: phrase_room_location(
                rng, "locate_repeated_room_with_furniture", target, region)),
     # Whether a room that only appears once in the plan lies above or below another, or left or right of it.
-    Family(name="compare_unique_room_positions", operations=("locate", "compare"), frame=("plan",), relations=1,
+    Family(name="compare_unique_room_positions", answer_type="choice", options=lambda target: list(POSITIONS[target["axis"]]),
+           operations=("locate", "compare"), frame=("plan",), relations=1,
            find_targets=lambda facts: [{"first": first, "second": second, "axis": axis}
                                        for first, second in combinations(
                                            [kind for kind in ROOMS if facts.counts[kind] == 1], 2)

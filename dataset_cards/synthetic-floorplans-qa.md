@@ -30,7 +30,8 @@ configs:
 Generated floor plan drawings, each with a multi-turn conversation of questions about the plan and their
 answers in whole sentences: what it holds, how many, where, and how the counts compare. Beside the
 conversation, every question is kept again with its family, what answering it takes and its answer as a
-plain value, so that a model's answers can be scored without parsing sentences. The set follows the conversation format of
+value in JSON, its form named by its answer type, so that a model's answers can be scored against values
+rather than sentences. The set follows the conversation format of
 LLaVA.
 
 The plans are fresh ones from the generator of
@@ -55,7 +56,7 @@ from datasets import load_dataset
 
 plans = load_dataset("jotamunz/synthetic-floorplans-qa", split="train")
 plans[3]["conversations"]  # twenty questions and their answers, in sentences
-plans[3]["questions"]      # the same questions, each with its family, tags and answer's value
+plans[3]["questions"]      # the same questions, each with its family, tags, answer type and answer
 ```
 
 ## Data format
@@ -65,8 +66,8 @@ plans[3]["questions"]      # the same questions, each with its family, tags and 
 | `id` | string | The plan's seed, padded to 7 digits. |
 | `image` | Image | A square grayscale PNG, black on white, drawn from the record, at the size its source was drawn; `metadata.json` gives it. |
 | `record` | struct | The plan's whole record, its nodes and relationships, as in its companion sets. |
-| `conversations` | list of {`from`, `value`} | Ten questions, each followed by its answer in a sentence. |
-| `questions` | list of {`family`, `operations`, `frame`, `relations`, `question`, `answer`} | The same questions, in the same order, each with its family, what answering it takes ([below](#what-a-question-takes)) and its answer's raw value. |
+| `conversations` | list of {`from`, `value`} | Twenty questions, each followed by its answer in a sentence. |
+| `questions` | list of {`family`, `operations`, `frame`, `relations`, `question`, `answer_type`, `answer`} | The same questions, in the same order, each with its family, what answering it takes ([below](#what-a-question-takes)), its answer type and its answer as JSON. |
 
 An illustrative row (its words are drawn at random, so a built row reads differently):
 
@@ -82,15 +83,29 @@ An illustrative row (its words are drawn at random, so a built row reads differe
    {"from": "human", "value": "How many windows does the right facade of the plan have?"},
    {"from": "gpt", "value": "There are 2 windows on the right facade of the plan."}],
  "questions": [
-   {"family": "locate_entrance", "operations": ["locate"], "frame": ["region", "facade"], "relations": 0, "question": "Where is the front door of the layout?", "answer": "bottom, top left"},
-   {"family": "count_total_rooms", "operations": ["count"], "frame": ["plan"], "relations": 0, "question": "How many rooms does the floor plan have?", "answer": "8"},
-   {"family": "count_windows_on_facade", "operations": ["count"], "frame": ["facade"], "relations": 0, "question": "How many windows does the right facade of the plan have?", "answer": "2"}]}
+   {"family": "locate_entrance", "operations": ["locate"], "frame": ["region", "facade"], "relations": 0, "question": "Where is the front door of the layout?", "answer_type": "location", "answer": "{\"facade\": \"bottom\", \"region\": \"top left\"}"},
+   {"family": "count_total_rooms", "operations": ["count"], "frame": ["plan"], "relations": 0, "question": "How many rooms does the floor plan have?", "answer_type": "number", "answer": "8"},
+   {"family": "count_windows_on_facade", "operations": ["count"], "frame": ["facade"], "relations": 0, "question": "How many windows does the right facade of the plan have?", "answer_type": "number", "answer": "2"}]}
 ```
 
 `questions[i]` belongs to the `i`-th question of `conversations`, its `question` the same text without
 `<image>` and `<record>`. Its `family` is one of those [below](#question-families), its `operations` and `frame` are the
-family's, and its `relations` those its target follows ([below](#what-a-question-takes)). Its `answer` is the value the sentence was written from: a whole number in digits, `True` or
-`False`, or one of the words listed for its family [below](#question-families).
+family's, and its `relations` those its target follows ([below](#what-a-question-takes)). Its `answer` is
+the value the sentence was written from, as JSON in the form its `answer_type` names, the same for every
+question of a family:
+
+| `answer_type` | `answer` | example |
+|---|---|---|
+| `bool` | `true` or `false` | `true` |
+| `number` | a whole number, negative only for a difference | `3`, `-2` |
+| `choice` | `correct`, one of the `options` the question offers, with `same` among them where the two can tie | `{"correct": "bedroom", "options": ["bedroom", "bathroom"]}` |
+| `list` | the items, each as often as there are, in no order that matters; empty for none | `["living", "bedroom", "bedroom"]`, `[]` |
+| `location` | the `facade` and the `region` the question asks for, of those its frame names | `{"region": "top left"}`, `{"facade": "right", "region": "top right"}` |
+
+Every word of an answer is a value's own, a class or a side as the record and the
+[family table](#question-families) name it, never a word of the sentence. Whatever depends on the order
+two things are named in follows the question: a difference is the first named less the second, a position
+the first room's against the second.
 
 ## Conversations
 
@@ -196,7 +211,10 @@ The entities, operations, frames and relations every question is described by ar
 ## Question families
 
 A family is one kind of question. Its targets are what it can be asked about, such as each class it
-counts and each region it counts them in. Every answer below is a raw value as `questions` holds it.
+counts and each region it counts them in. Every answer below is a raw value, as `answer` holds it in
+JSON of the family's answer type: `True` and `False` as `true` and `false`, a value listing several as a
+`list` and `none` as an empty one, a comparison as the `correct` one of a `choice`, a location as its
+parts.
 
 The raw values use fixed words: the facades `top`, `bottom`, `left`, `right`; the halves `top`, `bottom`,
 `left`, `right`; the quarters `top left`, `top right`, `bottom left`, `bottom right`; the classes as the
@@ -405,7 +423,7 @@ In the order of the table:
 - **`count_windows_on_facade`**, **`compare_windows_between_facades`** and **`most_windows_on_facade`**
   count windows by the facade they face: the 4 facades, the 6 pairs of them, and all 4 at once.
 - The two places of a comparison are asked about in either order; the raw answer names the one with more
-  whatever the order. When every place shares the most, the raw answer of an extreme lists all four and
+  whatever the order, among the two as `options`, and `same`. When every place shares the most, the raw answer of an extreme lists all four and
   the sentence says that every facade or quarter has the same number; when no place has any, the answer
   is `none`.
 - **`exists_bedroom_with_bathroom`** is asked of a plan with a bedroom. A bedroom has its own bathroom
@@ -501,7 +519,7 @@ In the order of the table:
   them, whether the first lies above or below the second, or left or right of it. It is asked only when
   the box around one room lies wholly on that side of the box around the other, so that rooms sharing a
   wall qualify and rooms overlapping on that axis do not. Asked either way round, the answer turned
-  with it.
+  with it, so that it is always the position of the room the question names first.
 
 ## Statistics
 
